@@ -72,4 +72,10 @@ class RainDetectionTest {
         val hours = (0..23).map { h -> HourlyRain(day.withHour(h), 0.0, if (h == 15) 70 else 10) }
         assertEquals(alert(15, 16), findRainAlert(hours, at(9)))
     }
+
+    @Test
+    fun `test rain covers the next two hours`() {
+        assertEquals(alert(15, 17), demoRainAlert(at(14, 20)))
+        assertEquals("late evening: current hour until midnight", alert(22, 24), demoRainAlert(at(22, 40)))
+    }
 }

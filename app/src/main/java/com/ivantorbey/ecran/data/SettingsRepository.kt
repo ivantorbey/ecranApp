@@ -3,6 +3,7 @@ package com.ivantorbey.ecran.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -17,9 +18,23 @@ import kotlinx.coroutines.flow.map
 import java.time.Duration
 import java.time.LocalTime
 
-/** User settings. More fields join this class with the settings screen (step 9). */
+/** Accent colours offered in the settings (ARGB). The first one is the default. */
+val ACCENT_CHOICES: List<Int> = listOf(
+    0xFFF2A65A.toInt(), // orange (default)
+    0xFF7FB2E5.toInt(), // blue
+    0xFF6FCF97.toInt(), // green
+    0xFFE58FB2.toInt(), // pink
+    0xFFB79CED.toInt(), // purple
+    0xFFF2D16B.toInt(), // yellow
+)
+
+/** User settings, stored with DataStore. */
 data class AppSettings(
     val nightSchedule: NightSchedule = NightSchedule(),
+    val accentColor: Int = ACCENT_CHOICES.first(),
+    val showVerse: Boolean = true,
+    val showSeaTemperature: Boolean = true,
+    val showPostIt: Boolean = true,
     /** Selected calendar display names; null = automatic choice (see resolveCalendars). */
     val familyCalendars: Set<String>? = null,
     val birthdayCalendars: Set<String>? = null,
@@ -43,6 +58,10 @@ class SettingsRepository(context: Context) {
         val BirthdayCalendars = stringSetPreferencesKey("birthday_calendars")
         val PostItCalendars = stringSetPreferencesKey("post_it_calendars")
         val PostItLifetimeMinutes = longPreferencesKey("post_it_lifetime_minutes")
+        val AccentColor = intPreferencesKey("accent_color")
+        val ShowVerse = booleanPreferencesKey("show_verse")
+        val ShowSea = booleanPreferencesKey("show_sea_temperature")
+        val ShowPostIt = booleanPreferencesKey("show_post_it")
     }
 
     val settings: Flow<AppSettings> = store.data
@@ -53,6 +72,10 @@ class SettingsRepository(context: Context) {
                     start = prefs[Keys.NightStart]?.toLocalTime() ?: defaults.start,
                     end = prefs[Keys.NightEnd]?.toLocalTime() ?: defaults.end,
                 ),
+                accentColor = prefs[Keys.AccentColor] ?: ACCENT_CHOICES.first(),
+                showVerse = prefs[Keys.ShowVerse] ?: true,
+                showSeaTemperature = prefs[Keys.ShowSea] ?: true,
+                showPostIt = prefs[Keys.ShowPostIt] ?: true,
                 familyCalendars = prefs[Keys.FamilyCalendars],
                 birthdayCalendars = prefs[Keys.BirthdayCalendars],
                 postItCalendars = prefs[Keys.PostItCalendars],
@@ -75,6 +98,22 @@ class SettingsRepository(context: Context) {
 
     suspend fun setBirthdayCalendars(names: Set<String>) {
         store.edit { it[Keys.BirthdayCalendars] = names }
+    }
+
+    suspend fun setAccentColor(argb: Int) {
+        store.edit { it[Keys.AccentColor] = argb }
+    }
+
+    suspend fun setShowVerse(show: Boolean) {
+        store.edit { it[Keys.ShowVerse] = show }
+    }
+
+    suspend fun setShowSeaTemperature(show: Boolean) {
+        store.edit { it[Keys.ShowSea] = show }
+    }
+
+    suspend fun setShowPostIt(show: Boolean) {
+        store.edit { it[Keys.ShowPostIt] = show }
     }
 
     suspend fun setPostItCalendars(names: Set<String>) {

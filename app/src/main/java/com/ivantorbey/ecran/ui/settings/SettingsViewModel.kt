@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ivantorbey.ecran.EcranApp
+import com.ivantorbey.ecran.data.AppSettings
+import com.ivantorbey.ecran.data.DemoRepository
+import com.ivantorbey.ecran.data.DemoState
 import com.ivantorbey.ecran.data.SettingsRepository
 import com.ivantorbey.ecran.data.calendar.CalendarRepository
 import com.ivantorbey.ecran.data.postit.PostItRepository
@@ -28,6 +31,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 enum class CalendarRole { Family, Birthdays, PostIt }
 
@@ -47,12 +51,15 @@ data class SettingsUiState(
     /** The shown post-it comes from the post-it calendar (delete the event to remove it). */
     val postItFromCalendar: Boolean = false,
     val postItLifetime: Duration = PostItRules.DEFAULT_LIFETIME,
+    val settings: AppSettings = AppSettings(),
+    val demo: DemoState = DemoState(),
 )
 
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val calendarRepository: CalendarRepository,
     private val postItRepository: PostItRepository,
+    private val demoRepository: DemoRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
@@ -66,14 +73,16 @@ class SettingsViewModel(
         .flatMapLatest { calendarRepository.observe(LocalDate.now(clock), it) }
         .map { it.postIts }
 
+    private val calendarState = combine(calendars, permissionMissing, ::Pair)
+
     val uiState: StateFlow<SettingsUiState> =
         combine(
-            calendars,
-            permissionMissing,
+            calendarState,
             settingsRepository.settings,
             postItRepository.postIt,
             calendarPostIts,
-        ) { list, missing, settings, stored, fromCalendar ->
+            demoRepository.demo,
+        ) { (list, missing), settings, stored, fromCalendar, demo ->
             val resolved = resolveCalendars(list, settings.calendarSelection)
             val postIt = PostItRules.current(stored, fromCalendar, settings.postItLifetime, clock.instant())
             SettingsUiState(
@@ -91,6 +100,8 @@ class SettingsViewModel(
                 },
                 postItLifetime = settings.postItLifetime,
                 postItFromCalendar = postIt != null && postIt != stored,
+                settings = settings,
+                demo = demo,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -145,7 +156,30 @@ class SettingsViewModel(
         viewModelScope.launch { settingsRepository.setPostItLifetime(lifetime) }
     }
 
-    /** Back to the automatic choice for both roles. */
+    // ------------------------------------------------------------------ Screen & night
+
+    fun setNightStart(time: LocalTime) = viewModelScope.launch {
+        val current = uiState.value.settings.nightSchedule
+        settingsRepository.setNightSchedule(current.copy(start = time))
+    }
+
+    fun setNightEnd(time: LocalTime) = viewModelScope.launch {
+        val current = uiState.value.settings.nightSchedule
+        settingsRepository.setNightSchedule(current.copy(end = time))
+    }
+
+    fun setAccentColor(argb: Int) = viewModelScope.launch { settingsRepository.setAccentColor(argb) }
+    fun setShowVerse(show: Boolean) = viewModelScope.launch { settingsRepository.setShowVerse(show) }
+    fun setShowSea(show: Boolean) = viewModelScope.launch { settingsRepository.setShowSeaTemperature(show) }
+    fun setShowPostIt(show: Boolean) = viewModelScope.launch { settingsRepository.setShowPostIt(show) }
+
+    // ------------------------------------------------------------------ Tests
+
+    fun testRain() = demoRepository.showRain()
+    fun testBirthday() = demoRepository.showBirthday()
+    fun stopTests() = demoRepository.stop()
+
+    /** Back to the automatic choice for all roles. */
     fun resetCalendars() {
         viewModelScope.launch {
             settingsRepository.clearCalendarSelection()
@@ -161,6 +195,7 @@ class SettingsViewModel(
                     app.container.settingsRepository,
                     app.container.calendarRepository,
                     app.container.postItRepository,
+                    app.container.demoRepository,
                 )
             }
         }

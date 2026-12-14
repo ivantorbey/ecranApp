@@ -4,10 +4,8 @@ Application Android plein écran qui transforme un téléphone posé en paysage 
 en écran d'informations familial : heure, date, agenda du jour, anniversaires, alerte pluie,
 trains au départ de Golfe-Juan, température de la mer, post-it et verset du jour.
 
-> État actuel : **étape 8** — kiosque, mode nuit, météo du jour et pluie (Open-Meteo), agenda et
-> anniversaires (agendas du téléphone, choisis dans les réglages), **trains SNCF en temps réel**
-> (open data, sans clé), température de la mer, verset du jour, **post-it familial**. Toutes les
-> données affichées sont réelles.
+Toutes les données affichées sont réelles, sans aucune clé d'API : agendas du téléphone,
+Open-Meteo (météo, pluie, mer), open data SNCF (trains), Bible Segond 1910 embarquée.
 
 ## Stack
 
@@ -42,7 +40,10 @@ Comportement :
 - écran toujours allumé, barres système masquées (un glissement depuis le bord les fait
   réapparaître brièvement), orientation paysage, bouton retour sans effet ;
 - démarrage au boot et après mise à jour de l'APK (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) ;
-- **mode nuit** de 23:00 à 06:30 (réglable plus tard dans l'écran de réglages) : fond noir,
+- **hors ligne** : météo, mer, horaires de trains et post-it sont gardés sur le téléphone ;
+  après une coupure ou un redémarrage sans réseau, les dernières données restent affichées
+  avec un indicateur discret « hors ligne » en bas à droite ;
+- **mode nuit** de 23:00 à 06:30 (réglable dans les réglages) : fond noir,
   heure seule en gris très sombre, luminosité minimale, position décalée toutes les 10 min
   contre le marquage OLED, retour automatique au mode jour.
 
@@ -53,10 +54,12 @@ app/src/main/java/com/ivantorbey/ecran/
 ├── AppContainer.kt, EcranApp.kt   injection manuelle
 ├── MainActivity.kt
 ├── kiosk/                         fenêtre kiosque, démarrage au boot
-├── data/                          dépôts : réglages, agenda, météo, trains (GTFS / GTFS-RT), factice
-├── domain/                        modèles + logique pure testée (agenda, formats FR)
+├── data/                          dépôts : réglages, agenda, météo, mer, trains (GTFS / GTFS-RT),
+│                                  verset, post-it, mode test, cache hors ligne
+├── domain/                        modèles + logique pure testée (agenda, pluie, trains, nuit,
+│                                  verset, post-it, formats FR)
 └── ui/
-    ├── dashboard/                 écran principal, composants, animation de pluie
+    ├── dashboard/                 écran principal, composants, animation de pluie, aperçus
     ├── settings/                  écran de réglages (appui long 3 s sur l'heure)
     ├── icons/                     icônes en traits fins
     └── theme/                     couleurs, polices
@@ -64,7 +67,7 @@ app/src/main/java/com/ivantorbey/ecran/
 
 ## Réglages
 
-Appui long de **3 secondes sur l'heure** (de jour comme de nuit). Pour l'instant :
+Appui long de **3 secondes sur l'heure** (de jour comme de nuit) :
 - **Post-it familial** : saisir un message (80 caractères max.), « Afficher » ou « Effacer »,
   durée d'affichage (12 h, 24 h, 48 h, 7 jours ; 24 h par défaut), « Message de test ».
   Un seul message à la fois : en écrire un nouveau remplace l'ancien.
@@ -75,10 +78,14 @@ Appui long de **3 secondes sur l'heure** (de jour comme de nuit). Pour l'instant
   saisi sur l'écran, c'est le plus récent qui s'affiche.
 - **Agendas** Famille, Anniversaires et Post-it (cases à cocher ; l'agenda Post-it n'apparaît pas
   dans « Aujourd'hui »).
-- Version de l'app.
+- **Écran** : heures du mode nuit, couleur d'accent (6 teintes, orange par défaut), affichage
+  ou non du verset, de la température de la mer et du post-it.
+- **Tests** : « Tester la pluie » et « Tester un anniversaire » affichent des données fictives
+  pendant 5 minutes (pastille, ligne d'agenda, animation de gouttes).
+- Version de l'app (en haut à droite ; le numéro = nombre de commits).
 
-Les autres réglages arrivent à l'étape 9. Le post-it est stocké localement (`PostItRepository`) :
-une petite page web pourra plus tard écrire au même endroit.
+Le post-it saisi sur l'écran est stocké localement (`PostItRepository`) : une petite page web
+pourra plus tard écrire au même endroit.
 
 ## Sources de données
 
@@ -89,14 +96,18 @@ une petite page web pourra plus tard écrire au même endroit.
 | Température de la mer | [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) (sans clé), case marine la plus proche (baie de Golfe-Juan) | 4 h (nouvel essai 30 min après un échec) ; masquée si indisponible |
 | Météo du jour, pluie | [Open-Meteo](https://open-meteo.com) (sans clé), Golfe-Juan 43.57 N / 7.07 E | 30 min (nouvel essai 5 min après un échec) |
 
+Seuls les événements à venir (ou en cours) s'affichent, 4 au maximum.
+
 Agenda : au premier lancement, accepter l'accès à l'agenda. Les agendas Google synchronisés
 sur le téléphone sont lus directement. Les agendas utilisés se choisissent dans les **réglages**
 (plusieurs possibles pour chaque rôle, mémorisés par leur nom). Tant que rien n'est coché, le
 choix est automatique :
 - **Anniversaires** = le ou les agendas dont le nom contient « anniversaire » ou « birthday ».
-  Chaque événement « toute la journée » du jour donne une pastille : une bougie suivie du titre
-  de l'événement, tel qu'il est écrit. Créer les événements en récurrence annuelle.
-- **Famille** = tous les agendas visibles sauf ceux des anniversaires.
+  Les événements « toute la journée » du jour donnent une pastille : une bougie suivie du titre
+  de l'événement, tel qu'il est écrit (plusieurs le même jour : réunis dans la même pastille).
+  Créer les événements en récurrence annuelle.
+- **Post-it** = le ou les agendas dont le nom contient « post-it » (voir Réglages).
+- **Famille** = tous les agendas visibles sauf ceux des anniversaires et du post-it.
 
 Les événements « toute la journée » de l'agenda Famille s'affichent en tête avec « Journée ».
 

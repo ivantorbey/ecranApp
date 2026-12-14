@@ -7,7 +7,10 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.ivantorbey.ecran.kiosk.KioskWindow
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import com.ivantorbey.ecran.data.AppSettings
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,7 +42,8 @@ class MainActivity : ComponentActivity() {
         // Kiosk: back does nothing, the dashboard is the home screen.
         onBackPressedDispatcher.addCallback(this) { }
         setContent {
-            EcranTheme {
+            val settings by container.settingsRepository.settings.collectAsState(initial = AppSettings())
+            EcranTheme(accent = Color(settings.accentColor)) {
                 var showSettings by rememberSaveable { mutableStateOf(false) }
                 if (showSettings) {
                     SettingsRoute(

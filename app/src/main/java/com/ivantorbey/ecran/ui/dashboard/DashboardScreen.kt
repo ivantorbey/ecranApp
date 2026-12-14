@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ivantorbey.ecran.data.FakeDashboardRepository
 import com.ivantorbey.ecran.domain.FrenchFormat
 import com.ivantorbey.ecran.domain.buildAgendaLines
 import com.ivantorbey.ecran.domain.nightClockShift
@@ -162,9 +161,10 @@ private fun DayContent(state: DashboardUiState, onOpenSettings: () -> Unit) {
                         pulse = true,
                     )
                 }
-                data.birthdays.forEach { name ->
+                // All of today's birthdays share one chip, so the header never grows past two chips.
+                if (data.birthdays.isNotEmpty()) {
                     InfoChip(
-                        text = name,
+                        text = data.birthdays.joinToString(" · "),
                         icon = LineIcons.Candle,
                         color = EcranColors.PostItPaper,
                     )
@@ -220,7 +220,7 @@ private fun DayContent(state: DashboardUiState, onOpenSettings: () -> Unit) {
 private fun DashboardPreview() {
     val now = LocalDateTime.of(2026, 12, 14, 15, 32)
     EcranTheme {
-        DashboardScreen(DashboardUiState(now, FakeDashboardRepository.fakeData(now)))
+        DashboardScreen(DashboardUiState(now, PreviewData.fakeData(now)))
     }
 }
 
@@ -238,6 +238,6 @@ private fun DashboardEmptyPreview() {
 private fun DashboardNightPreview() {
     val now = LocalDateTime.of(2026, 12, 15, 2, 14)
     EcranTheme {
-        DashboardScreen(DashboardUiState(now, FakeDashboardRepository.fakeData(now), isNight = true))
+        DashboardScreen(DashboardUiState(now, PreviewData.fakeData(now), isNight = true))
     }
 }

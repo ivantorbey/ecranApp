@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -141,6 +142,7 @@ fun InfoChip(
     val shape = RoundedCornerShape(50)
     Row(
         modifier = modifier
+            .widthIn(max = 420.dp)
             .background(color.copy(alpha = 0.12f), shape)
             .border(1.dp, color.copy(alpha = 0.35f * pulseAlpha), shape)
             .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -159,6 +161,7 @@ fun InfoChip(
             text = text,
             style = BaseText.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium, color = color),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -222,12 +225,10 @@ private fun AgendaRow(
     title: String,
     timeColor: Color,
     titleColor: Color,
-    strike: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     timeIsLabel: Boolean = false,
 ) {
-    val decoration = if (strike) TextDecoration.LineThrough else TextDecoration.None
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -245,7 +246,6 @@ private fun AgendaRow(
                     fontWeight = FontWeight.Medium,
                     fontSize = 21.sp,
                     color = timeColor,
-                    textDecoration = decoration,
                 )
             },
             maxLines = 1,
@@ -257,7 +257,7 @@ private fun AgendaRow(
         Text(
             text = title,
             modifier = Modifier.weight(1f, fill = false),
-            style = BaseText.copy(fontSize = 20.sp, color = titleColor, textDecoration = decoration),
+            style = BaseText.copy(fontSize = 20.sp, color = titleColor),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

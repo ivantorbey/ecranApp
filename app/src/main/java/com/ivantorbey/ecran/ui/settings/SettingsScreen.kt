@@ -1,7 +1,9 @@
 package com.ivantorbey.ecran.ui.settings
 
 import androidx.activity.compose.BackHandler
+import android.app.TimePickerDialog
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -29,6 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedButton
@@ -45,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -59,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ivantorbey.ecran.BuildConfig
+import com.ivantorbey.ecran.data.ACCENT_CHOICES
 import com.ivantorbey.ecran.domain.CalendarInfo
 import com.ivantorbey.ecran.domain.PostIt
 import com.ivantorbey.ecran.domain.PostItRules
@@ -69,6 +75,7 @@ import com.ivantorbey.ecran.ui.theme.EcranTheme
 import com.ivantorbey.ecran.ui.theme.LocalAccent
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -92,8 +99,31 @@ fun SettingsRoute(
             publishTest = viewModel::publishTestPostIt,
             setLifetime = viewModel::setPostItLifetime,
         ),
+        screenActions = ScreenActions(
+            setNightStart = { viewModel.setNightStart(it) },
+            setNightEnd = { viewModel.setNightEnd(it) },
+            setAccent = { viewModel.setAccentColor(it) },
+            setShowVerse = { viewModel.setShowVerse(it) },
+            setShowSea = { viewModel.setShowSea(it) },
+            setShowPostIt = { viewModel.setShowPostIt(it) },
+            testRain = viewModel::testRain,
+            testBirthday = viewModel::testBirthday,
+            stopTests = viewModel::stopTests,
+        ),
     )
 }
+
+class ScreenActions(
+    val setNightStart: (LocalTime) -> Unit = {},
+    val setNightEnd: (LocalTime) -> Unit = {},
+    val setAccent: (Int) -> Unit = {},
+    val setShowVerse: (Boolean) -> Unit = {},
+    val setShowSea: (Boolean) -> Unit = {},
+    val setShowPostIt: (Boolean) -> Unit = {},
+    val testRain: () -> Unit = {},
+    val testBirthday: () -> Unit = {},
+    val stopTests: () -> Unit = {},
+)
 
 class PostItActions(
     val publish: (String) -> Unit = {},
@@ -109,6 +139,7 @@ fun SettingsScreen(
     onToggle: (CalendarRole, CalendarInfo, Boolean) -> Unit,
     onReset: () -> Unit,
     postItActions: PostItActions = PostItActions(),
+    screenActions: ScreenActions = ScreenActions(),
 ) {
     Column(
         Modifier
@@ -143,7 +174,9 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             PostItSection(state, postItActions)
+            ScreenSection(state, screenActions)
             CalendarsSection(state, onToggle, onReset)
+            TestsSection(state, screenActions)
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -253,6 +286,110 @@ private fun PostItSection(state: SettingsUiState, actions: PostItActions) {
             Spacer(Modifier.width(12.dp))
             TextButton(onClick = actions.publishTest) {
                 Text("Message de test", color = EcranColors.TextSecondary)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Screen & night mode
+
+private val hourFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+@Composable
+private fun ScreenSection(state: SettingsUiState, actions: ScreenActions) {
+    val settings = state.settings
+    val context = LocalContext.current
+    fun pickTime(initial: LocalTime, onPicked: (LocalTime) -> Unit) {
+        TimePickerDialog(
+            context,
+            android.R.style.Theme_DeviceDefault_Dialog_Alert,
+            { _, h, m -> onPicked(LocalTime.of(h, m)) },
+            initial.hour,
+            initial.minute,
+            true,
+        ).show()
+    }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Écran")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingLabel("Mode nuit", Modifier.width(170.dp))
+            Text("de", style = BaseText.copy(fontSize = 15.sp, color = EcranColors.TextSecondary))
+            TextButton(onClick = { pickTime(settings.nightSchedule.start, actions.setNightStart) }) {
+                Text(settings.nightSchedule.start.format(hourFormatter), style = BaseText.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold))
+            }
+            Text("à", style = BaseText.copy(fontSize = 15.sp, color = EcranColors.TextSecondary))
+            TextButton(onClick = { pickTime(settings.nightSchedule.end, actions.setNightEnd) }) {
+                Text(settings.nightSchedule.end.format(hourFormatter), style = BaseText.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold))
+            }
+            Text(
+                "heure seule, luminosité minimale",
+                style = BaseText.copy(fontSize = 13.sp, color = EcranColors.TextMuted),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingLabel("Couleur d'accent", Modifier.width(170.dp))
+            ACCENT_CHOICES.forEach { argb ->
+                val selected = argb == settings.accentColor
+                Box(
+                    Modifier
+                        .padding(end = 12.dp)
+                        .size(34.dp)
+                        .border(2.dp, if (selected) EcranColors.TextPrimary else Color.Transparent, CircleShape)
+                        .padding(4.dp)
+                        .background(Color(argb), CircleShape)
+                        .clickable { actions.setAccent(argb) },
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            LabeledSwitch("Verset du jour", settings.showVerse, actions.setShowVerse)
+            LabeledSwitch("Température de la mer", settings.showSeaTemperature, actions.setShowSea)
+            LabeledSwitch("Post-it", settings.showPostIt, actions.setShowPostIt)
+        }
+    }
+}
+
+@Composable
+private fun SettingLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier = modifier, style = BaseText.copy(fontSize = 16.sp))
+}
+
+@Composable
+private fun LabeledSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val accent = LocalAccent.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = accent,
+                checkedThumbColor = EcranColors.Background,
+                uncheckedTrackColor = EcranColors.Surface,
+            ),
+        )
+        Spacer(Modifier.width(10.dp))
+        SettingLabel(label)
+    }
+}
+
+// ---------------------------------------------------------------- Tests
+
+@Composable
+private fun TestsSection(state: SettingsUiState, actions: ScreenActions) {
+    val now = Instant.now()
+    Column(Modifier.fillMaxWidth()) {
+        SectionTitle("Tests", "Affiche des données fictives pendant 5 minutes, pour vérifier l'écran")
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = actions.testRain) {
+                Text(if (state.demo.rainActive(now)) "Pluie affichée (5 min)" else "Tester la pluie", color = EcranColors.TextPrimary)
+            }
+            OutlinedButton(onClick = actions.testBirthday) {
+                Text(if (state.demo.birthdayActive(now)) "Anniversaire affiché (5 min)" else "Tester un anniversaire", color = EcranColors.TextPrimary)
+            }
+            if (state.demo.rainActive(now) || state.demo.birthdayActive(now)) {
+                TextButton(onClick = actions.stopTests) { Text("Arrêter", color = EcranColors.TextSecondary) }
             }
         }
     }

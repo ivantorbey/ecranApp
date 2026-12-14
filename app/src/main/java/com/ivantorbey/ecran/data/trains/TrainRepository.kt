@@ -106,7 +106,7 @@ class TrainRepository(
 
             try {
                 val etag = download(cache?.etag.takeIf { zipFile.exists() })
-                if (etag == null && coversDates && cache != null) {
+                if (etag == null && coversDates) {
                     // 304 Not Modified and still covering the next days.
                     writeCache(cache.copy(checkedAt = clock.millis()))
                     return@withContext

@@ -1,6 +1,7 @@
 package com.ivantorbey.ecran.data.weather
 
 import android.util.Log
+import com.ivantorbey.ecran.data.JsonFileStore
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -45,6 +46,11 @@ internal data class MarineResponse(val current: Current? = null) {
 
 data class SeaTemperature(val celsius: Double, val fetchedAt: Instant)
 
+@Serializable
+data class SeaTemperatureCache(val celsius: Double, val fetchedAt: Long) {
+    fun toDomain() = SeaTemperature(celsius, Instant.ofEpochMilli(fetchedAt))
+}
+
 /**
  * Sea temperature at Golfe-Juan, refreshed every 4 hours (30 min after a failure) while
  * collected. The last value is kept when a refresh fails; null means nothing to show.
@@ -56,8 +62,10 @@ class SeaTemperatureRepository(
     private val retryInterval: Duration = Duration.ofMinutes(30),
     /** Older values are not shown. */
     private val maxAge: Duration = Duration.ofHours(24),
+    /** Offline cache: the last value survives a restart without network. */
+    private val cache: JsonFileStore<SeaTemperatureCache>? = null,
 ) {
-    private val state = MutableStateFlow<SeaTemperature?>(null)
+    private val state = MutableStateFlow(cache?.read()?.toDomain())
 
     val current: StateFlow<SeaTemperature?> = state
 
@@ -78,6 +86,7 @@ class SeaTemperatureRepository(
     suspend fun refresh(): Boolean = try {
         val celsius = api.seaSurfaceTemperature()
         state.value = celsius?.let { SeaTemperature(it, clock.instant()) }
+        state.value?.let { cache?.write(SeaTemperatureCache(it.celsius, it.fetchedAt.toEpochMilli())) }
         true
     } catch (e: CancellationException) {
         throw e

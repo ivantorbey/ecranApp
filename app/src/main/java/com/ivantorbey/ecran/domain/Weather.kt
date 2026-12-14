@@ -1,11 +1,15 @@
 package com.ivantorbey.ecran.domain
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class CurrentWeather(
     val temperature: Double,
     val weatherCode: Int,
     val isDay: Boolean,
 )
 
+@Serializable
 data class DailyWeather(
     val min: Double,
     val max: Double,

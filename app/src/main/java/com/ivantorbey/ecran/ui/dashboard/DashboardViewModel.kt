@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ivantorbey.ecran.EcranApp
-import com.ivantorbey.ecran.data.DashboardRepository
+import com.ivantorbey.ecran.data.DemoRepository
 import com.ivantorbey.ecran.data.SettingsRepository
 import com.ivantorbey.ecran.data.calendar.CalendarRepository
 import com.ivantorbey.ecran.data.calendar.CalendarSnapshot
@@ -28,6 +28,7 @@ import com.ivantorbey.ecran.domain.applyRealtime
 import com.ivantorbey.ecran.domain.nextDepartures
 import com.ivantorbey.ecran.domain.DashboardData
 import com.ivantorbey.ecran.domain.TodayWeather
+import com.ivantorbey.ecran.domain.demoRainAlert
 import com.ivantorbey.ecran.domain.findRainAlert
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -55,7 +56,6 @@ data class DashboardUiState(
 )
 
 class DashboardViewModel(
-    repository: DashboardRepository,
     settingsRepository: SettingsRepository,
     weatherRepository: WeatherRepository,
     calendarRepository: CalendarRepository,
@@ -63,6 +63,7 @@ class DashboardViewModel(
     seaTemperatureRepository: SeaTemperatureRepository,
     verseRepository: VerseRepository,
     postItRepository: PostItRepository,
+    demoRepository: DemoRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
@@ -114,32 +115,37 @@ class DashboardViewModel(
     val uiState: StateFlow<DashboardUiState> =
         combine(
             ticks,
-            repository.data,
             settingsRepository.settings,
             sources,
-        ) { now, data, settings, (weather, calendar, trains, extras) ->
+            demoRepository.demo,
+        ) { now, settings, (weather, calendar, trains, extras), demo ->
             val (sea, verse, postIt) = extras
             val (towardsNice, towardsCannes) = nextTrains(trains, now)
+            val instant = clock.instant()
+            // Weather kept from the disk cache is shown for a few hours only.
+            val weatherIsRecent = weather != null && Duration.between(weather.fetchedAt, instant) < WEATHER_MAX_AGE
             DashboardUiState(
                 now = now,
-                data = data.copy(
+                data = DashboardData(
                     agenda = calendar.events,
-                    birthdays = calendar.birthdays,
+                    birthdays = calendar.birthdays +
+                        listOfNotNull(DemoRepository.BIRTHDAY_TITLE.takeIf { demo.birthdayActive(instant) }),
                     calendarAccessMissing = calendar.permissionMissing,
                     // Recomputed every minute: a rain block that is over disappears right away.
-                    rain = weather?.let { findRainAlert(it.hours, now) },
+                    rain = if (demo.rainActive(instant)) demoRainAlert(now) else weather?.let { findRainAlert(it.hours, now) },
                     weather = weather
-                        ?.takeIf { it.current != null || it.daily != null }
+                        ?.takeIf { weatherIsRecent && (it.current != null || it.daily != null) }
                         ?.let { TodayWeather(it.current, it.daily) },
-                    // Hidden when unavailable.
-                    seaTemperature = sea?.celsius,
-                    verse = verse,
+                    // Hidden when unavailable or turned off.
+                    seaTemperature = sea?.celsius?.takeIf { settings.showSeaTemperature },
+                    verse = verse?.takeIf { settings.showVerse },
                     // Re-evaluated every minute: an expired post-it disappears by itself.
-                    postIt = PostItRules.current(postIt, calendar.postIts, settings.postItLifetime, clock.instant()),
+                    postIt = PostItRules.current(postIt, calendar.postIts, settings.postItLifetime, instant)
+                        ?.takeIf { settings.showPostIt },
                     trainTowardsNice = towardsNice,
                     trainTowardsCannes = towardsCannes,
                     trainsLoading = !trains.timetableLoaded,
-                    isOffline = data.isOffline || weather?.isStale == true || trains.isStale,
+                    isOffline = weather?.isStale == true || trains.isStale,
                 ),
                 isNight = settings.nightSchedule.isNight(now.toLocalTime()),
             )
@@ -150,7 +156,7 @@ class DashboardViewModel(
                 initialValue = DashboardUiState(currentMinute(), DashboardData()),
             )
 
-    /** Next train each way; real-time data older than 10 minutes is ignored. */
+    /** Next train each way; stale real-time data is ignored. */
     private fun nextTrains(board: TrainBoard, now: LocalDateTime): Pair<Departure?, Departure?> {
         val fresh = board.realtimeAt?.let { Duration.between(it, clock.instant()) < REALTIME_MAX_AGE } == true
         val departures = applyRealtime(board.scheduled, if (fresh) board.realtime else emptyList())
@@ -170,11 +176,13 @@ class DashboardViewModel(
         LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES)
 
     companion object {
+        /** Current weather from the disk cache is not shown when older than this. */
+        val WEATHER_MAX_AGE: Duration = Duration.ofHours(3)
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as EcranApp
                 DashboardViewModel(
-                    repository = app.container.dashboardRepository,
                     settingsRepository = app.container.settingsRepository,
                     weatherRepository = app.container.weatherRepository,
                     calendarRepository = app.container.calendarRepository,
@@ -182,6 +190,7 @@ class DashboardViewModel(
                     seaTemperatureRepository = app.container.seaTemperatureRepository,
                     verseRepository = app.container.verseRepository,
                     postItRepository = app.container.postItRepository,
+                    demoRepository = app.container.demoRepository,
                 )
             }
         }

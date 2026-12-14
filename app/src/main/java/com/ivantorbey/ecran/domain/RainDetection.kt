@@ -44,3 +44,11 @@ fun findRainAlert(hours: List<HourlyRain>, now: LocalDateTime): RainAlert? {
         end = last.time.plusHours(1).toLocalTime(),
     )
 }
+
+/** Rain shown by the "Tester la pluie" button: the next two hours (or the current one late at night). */
+fun demoRainAlert(now: LocalDateTime): RainAlert {
+    val hour = now.toLocalTime().withMinute(0).withSecond(0).withNano(0)
+    val start = if (now.hour <= 21) hour.plusHours(1) else hour
+    val end = if (start.hour >= 22) java.time.LocalTime.MIDNIGHT else start.plusHours(2)
+    return RainAlert(start, end)
+}
