@@ -22,9 +22,12 @@ object FrenchFormat {
     fun date(date: LocalDate): String =
         date.format(dateFormatter).replaceFirstChar { it.titlecase(french) }
 
-    /** "17h", or "17h30" when not on the hour. */
-    fun hour(time: LocalTime): String =
-        if (time.minute == 0) "${time.hour}h" else "${time.hour}h%02d".format(time.minute)
+    /** "17h", "17h30" when not on the hour, "minuit" at 00:00. */
+    fun hour(time: LocalTime): String = when {
+        time == LocalTime.MIDNIGHT -> "minuit"
+        time.minute == 0 -> "${time.hour}h"
+        else -> "${time.hour}h%02d".format(time.minute)
+    }
 
     /** "dans 5 min", "dans 1 h", "dans 1 h 05", "maintenant". */
     fun inMinutes(minutes: Long): String = when {

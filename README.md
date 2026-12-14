@@ -4,7 +4,8 @@ Application Android plein écran qui transforme un téléphone posé en paysage 
 en écran d'informations familial : heure, date, agenda du jour, anniversaires, alerte pluie,
 trains au départ de Golfe-Juan, température de la mer, post-it et verset du jour.
 
-> État actuel : **étape 2** — écran principal (données factices) + comportement kiosque et mode nuit.
+> État actuel : **étape 3** — kiosque, mode nuit et **pluie réelle** (Open-Meteo). Les autres blocs
+> (agenda, trains, mer, verset, post-it) affichent encore des données factices.
 
 ## Stack
 
@@ -53,13 +54,24 @@ app/src/main/java/com/ivantorbey/ecran/
 ├── AppContainer.kt, EcranApp.kt   injection manuelle
 ├── MainActivity.kt
 ├── kiosk/                         fenêtre kiosque, démarrage au boot
-├── data/                          dépôts (factice pour l'instant)
+├── data/                          dépôts : réglages, météo (Open-Meteo), factice
 ├── domain/                        modèles + logique pure testée (agenda, formats FR)
 └── ui/
     ├── dashboard/                 écran principal, composants, animation de pluie
     ├── icons/                     icônes en traits fins
     └── theme/                     couleurs, polices
 ```
+
+## Sources de données
+
+| Bloc | Source | Rafraîchissement |
+|------|--------|------------------|
+| Pluie | [Open-Meteo](https://open-meteo.com) (sans clé), Golfe-Juan 43.57 N / 7.07 E | 30 min (nouvel essai 5 min après un échec) |
+
+Pluie : une heure est pluvieuse si précipitations ≥ 0,2 mm **ou** probabilité ≥ 60 %.
+L'alerte est le premier bloc d'heures pluvieuses consécutives restant aujourd'hui ; elle est
+recalculée chaque minute (elle disparaît dès que l'averse prévue est passée). Si le réseau
+tombe, les dernières prévisions restent affichées avec l'indicateur « hors ligne ».
 
 ## Sources et licences
 

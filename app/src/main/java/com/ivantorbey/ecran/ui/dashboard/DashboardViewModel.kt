@@ -8,7 +8,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ivantorbey.ecran.EcranApp
 import com.ivantorbey.ecran.data.DashboardRepository
 import com.ivantorbey.ecran.data.SettingsRepository
+import com.ivantorbey.ecran.data.weather.RainRepository
 import com.ivantorbey.ecran.domain.DashboardData
+import com.ivantorbey.ecran.domain.findRainAlert
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,14 +32,24 @@ data class DashboardUiState(
 class DashboardViewModel(
     repository: DashboardRepository,
     settingsRepository: SettingsRepository,
+    rainRepository: RainRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
     val uiState: StateFlow<DashboardUiState> =
-        combine(minuteTicks(), repository.data, settingsRepository.settings) { now, data, settings ->
+        combine(
+            minuteTicks(),
+            repository.data,
+            settingsRepository.settings,
+            rainRepository.forecast,
+        ) { now, data, settings, rain ->
             DashboardUiState(
                 now = now,
-                data = data,
+                data = data.copy(
+                    // Recomputed every minute: a rain block that is over disappears right away.
+                    rain = rain?.let { findRainAlert(it.hours, now) },
+                    isOffline = data.isOffline || rain?.isStale == true,
+                ),
                 isNight = settings.nightSchedule.isNight(now.toLocalTime()),
             )
         }
@@ -66,6 +78,7 @@ class DashboardViewModel(
                 DashboardViewModel(
                     repository = app.container.dashboardRepository,
                     settingsRepository = app.container.settingsRepository,
+                    rainRepository = app.container.rainRepository,
                 )
             }
         }

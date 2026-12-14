@@ -34,6 +34,13 @@ class FrenchFormatTest {
     }
 
     @Test
+    fun hour() {
+        assertEquals("17h", FrenchFormat.hour(LocalTime.of(17, 0)))
+        assertEquals("7h30", FrenchFormat.hour(LocalTime.of(7, 30)))
+        assertEquals("minuit", FrenchFormat.hour(LocalTime.MIDNIGHT))
+    }
+
+    @Test
     fun trainStatus() {
         assertEquals("à l'heure", FrenchFormat.trainStatus(TrainStatus.OnTime))
         assertEquals("+4${nbsp}min", FrenchFormat.trainStatus(TrainStatus.Delayed(4)))
