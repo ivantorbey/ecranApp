@@ -13,7 +13,7 @@ class AgendaLinesTest {
     private fun event(id: Long, startH: Int, endH: Int) = AgendaEvent(id, "E$id", at(startH), at(endH))
 
     @Test
-    fun `states are past, ongoing, next and upcoming`() {
+    fun `finished events are hidden, others are ongoing, next or upcoming`() {
         val now = at(10, 30)
         val lines = buildAgendaLines(
             listOf(event(1, 8, 9), event(2, 10, 11), event(3, 12, 13), event(4, 15, 16)),
@@ -21,12 +21,19 @@ class AgendaLinesTest {
             now = now,
         ).filterIsInstance<AgendaLine.Event>()
 
+        assertEquals(listOf(2L, 3L, 4L), lines.map { it.event.id })
         assertEquals(
-            listOf(LineState.Past, LineState.Ongoing, LineState.Next, LineState.Upcoming),
+            listOf(LineState.Ongoing, LineState.Next, LineState.Upcoming),
             lines.map { it.state },
         )
-        assertEquals(90L, lines[2].minutesUntil)
-        assertNull(lines[3].minutesUntil)
+        assertEquals(90L, lines[1].minutesUntil)
+        assertNull(lines[2].minutesUntil)
+    }
+
+    @Test
+    fun `an event that ends exactly now is hidden`() {
+        val lines = buildAgendaLines(listOf(event(1, 9, 10), event(2, 11, 12)), rain = null, now = at(10))
+        assertEquals(listOf(2L), lines.map { (it as AgendaLine.Event).event.id })
     }
 
     @Test
@@ -38,13 +45,6 @@ class AgendaLinesTest {
         )
         assertTrue(lines[1] is AgendaLine.Rain)
         assertEquals(3, lines.size)
-    }
-
-    @Test
-    fun `oldest past rows are dropped first when over the limit`() {
-        val events = listOf(event(1, 7, 8), event(2, 8, 9), event(3, 9, 10), event(4, 12, 13), event(5, 14, 15))
-        val lines = buildAgendaLines(events, rain = null, now = at(11), maxLines = 4)
-        assertEquals(listOf(2L, 3L, 4L, 5L), lines.map { (it as AgendaLine.Event).event.id })
     }
 
     @Test
@@ -70,9 +70,9 @@ class AgendaLinesTest {
     }
 
     @Test
-    fun `past rows are dropped before an all-day row`() {
+    fun `at most four upcoming rows, all-day first, past ones never shown`() {
         val allDay = AgendaEvent(9, "Vacances", day, day.plusDays(1), allDay = true)
-        val events = listOf(allDay, event(1, 8, 9), event(2, 12, 13), event(3, 14, 15), event(4, 16, 17))
+        val events = listOf(allDay, event(1, 8, 9), event(2, 12, 13), event(3, 14, 15), event(4, 16, 17), event(5, 18, 19))
         val lines = buildAgendaLines(events, rain = null, now = at(10), maxLines = 4)
         assertEquals(listOf(9L, 2L, 3L, 4L), lines.map { (it as AgendaLine.Event).event.id })
     }

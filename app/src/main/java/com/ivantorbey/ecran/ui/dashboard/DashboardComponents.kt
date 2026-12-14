@@ -272,13 +272,6 @@ private fun EventRow(line: AgendaLine.Event) {
     val accent = LocalAccent.current
     val time = FrenchFormat.time(line.event.start)
     when (line.state) {
-        LineState.Past -> AgendaRow(
-            time = time,
-            title = line.event.title,
-            timeColor = EcranColors.TextMuted,
-            titleColor = EcranColors.TextMuted,
-            strike = true,
-        )
         LineState.Next -> AgendaRow(
             time = time,
             title = line.event.title,

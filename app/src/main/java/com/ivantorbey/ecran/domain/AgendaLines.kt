@@ -4,7 +4,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-enum class LineState { Past, Ongoing, Next, Upcoming, AllDay }
+enum class LineState { Ongoing, Next, Upcoming, AllDay }
 
 /** A row of the "Aujourd'hui" list: a calendar event or the rain block. */
 sealed interface AgendaLine {
@@ -28,11 +28,11 @@ sealed interface AgendaLine {
 }
 
 /**
- * Builds the rows of the "Aujourd'hui" list.
+ * Builds the rows of the "Aujourd'hui" list: only what is still to come.
  *
- * Events are sorted by start time (all-day events first); the rain block is inserted as a
- * row. The first timed event that has not started yet is the [LineState.Next] one. When there are more than
- * [maxLines] rows, the oldest past rows are dropped first, then the latest ones.
+ * Finished events are left out. All-day events come first, then the others by start time,
+ * with the rain block inserted as a row. Events in progress stay until they end. The first
+ * timed event that has not started yet is the [LineState.Next] one. At most [maxLines] rows.
  */
 fun buildAgendaLines(
     events: List<AgendaEvent>,
@@ -40,10 +40,12 @@ fun buildAgendaLines(
     now: LocalDateTime,
     maxLines: Int = 4,
 ): List<AgendaLine> {
-    val sorted = events.sortedWith(compareBy({ !it.allDay }, { it.start }))
-    val nextId = sorted.firstOrNull { !it.allDay && it.start > now }?.id
+    val remaining = events
+        .filter { it.allDay || it.end.isAfter(now) }
+        .sortedWith(compareBy({ !it.allDay }, { it.start }))
+    val nextId = remaining.firstOrNull { !it.allDay && it.start > now }?.id
 
-    val eventLines = sorted.map { event ->
+    val eventLines = remaining.map { event ->
         when {
             event.allDay -> AgendaLine.Event(event, LineState.AllDay)
             event.id == nextId -> AgendaLine.Event(
@@ -51,7 +53,6 @@ fun buildAgendaLines(
                 state = LineState.Next,
                 minutesUntil = minutesUntil(now, event.start),
             )
-            !event.end.isAfter(now) -> AgendaLine.Event(event, LineState.Past)
             !event.start.isAfter(now) -> AgendaLine.Event(event, LineState.Ongoing)
             else -> AgendaLine.Event(event, LineState.Upcoming)
         }
@@ -64,17 +65,9 @@ fun buildAgendaLines(
         AgendaLine.Rain(alert, start, state)
     }
 
-    val all = (eventLines + listOfNotNull(rainLine))
+    return (eventLines + listOfNotNull(rainLine))
         .sortedWith(compareBy({ it.state != LineState.AllDay }, { it.start }))
-    if (all.size <= maxLines) return all
-
-    // Drop the oldest past rows first (wherever they sit in the list), then the latest rows.
-    val excess = all.size - maxLines
-    val droppedPast = all.filter { it.state == LineState.Past }
-        .sortedBy { it.start }
-        .take(excess)
-        .toSet()
-    return all.filterNot { it in droppedPast }.take(maxLines)
+        .take(maxLines)
 }
 
 /** Whole minutes from [now] to [target], rounded up, never negative. */
