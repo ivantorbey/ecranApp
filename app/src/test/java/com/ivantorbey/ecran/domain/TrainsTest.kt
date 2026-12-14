@@ -144,4 +144,15 @@ class TrainsTest {
         val time: LocalDateTime? = com.ivantorbey.ecran.data.trains.GtfsTimetableParser.gtfsTime(day, "24:10:00")
         assertEquals(day.plusDays(1).atTime(0, 10), time)
     }
+
+    @Test
+    fun `real-time trains are polled from 06h00 to 23h00 only`() {
+        assertFalse(TrainPolling.isActive(java.time.LocalTime.of(5, 59)))
+        assertTrue(TrainPolling.isActive(java.time.LocalTime.of(6, 0)))
+        assertTrue(TrainPolling.isActive(java.time.LocalTime.of(14, 0)))
+        assertTrue(TrainPolling.isActive(java.time.LocalTime.of(22, 59)))
+        assertFalse(TrainPolling.isActive(java.time.LocalTime.of(23, 0)))
+        assertFalse(TrainPolling.isActive(java.time.LocalTime.of(2, 0)))
+        assertEquals(java.time.Duration.ofMinutes(6), TrainPolling.PERIOD)
+    }
 }

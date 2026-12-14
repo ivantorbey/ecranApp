@@ -4,6 +4,7 @@ import android.util.Log
 import com.ivantorbey.ecran.domain.Direction
 import com.ivantorbey.ecran.domain.RealtimeUpdate
 import com.ivantorbey.ecran.domain.ScheduledDeparture
+import com.ivantorbey.ecran.domain.TrainPolling
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.plugins.timeout
@@ -48,7 +49,7 @@ data class TrainBoard(
  * SNCF open data, no API key:
  * - GTFS timetable (transport.data.gouv.fr / opendatasoft), re-checked every few hours and
  *   downloaded only when it changed (ETag), reduced to the station's departures for 3 days;
- * - GTFS-RT trip updates (delays, cancellations), polled every 60 s while collected.
+ * - GTFS-RT trip updates (delays, cancellations), polled every 6 minutes while collected.
  */
 class TrainRepository(
     private val client: HttpClient,
@@ -67,7 +68,7 @@ class TrainRepository(
 
     val board: StateFlow<TrainBoard> = state
 
-    /** Timetable kept up to date + real-time polling, while collected (daytime). */
+    /** Timetable kept up to date + real-time polling, while collected (06:00-23:00). */
     fun liveUpdates(): Flow<TrainBoard> = channelFlow {
         launch { state.collect { send(it) } }
         launch {
@@ -82,7 +83,7 @@ class TrainRepository(
         }
     }
 
-    /** Last known data without network activity (night). */
+    /** Last known data without real-time polling (outside 06:00-23:00). */
     fun cached(): Flow<TrainBoard> = channelFlow {
         launch { state.collect { send(it) } }
         ensureTimetable(allowNetwork = false)
@@ -185,7 +186,7 @@ class TrainRepository(
         private const val TAG = "TrainRepository"
         const val TIMETABLE_URL = "https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip"
         const val REALTIME_URL = "https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates"
-        val REALTIME_PERIOD: Duration = Duration.ofSeconds(60)
+        val REALTIME_PERIOD: Duration = TrainPolling.PERIOD
         val TIMETABLE_CHECK: Duration = Duration.ofMinutes(30)
         val TIMETABLE_MAX_AGE: Duration = Duration.ofHours(6)
     }

@@ -3,6 +3,7 @@ package com.ivantorbey.ecran.domain
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 /** Golfe-Juan–Vallauris station (UIC code). */
 object GolfeJuanStation {
@@ -67,8 +68,17 @@ fun prettyStationName(raw: String): String {
     }
 }
 
-/** Real-time data is ignored when older than this. */
-val REALTIME_MAX_AGE: Duration = Duration.ofMinutes(10)
+/** Real-time data is ignored when older than this (allows one missed refresh). */
+val REALTIME_MAX_AGE: Duration = Duration.ofMinutes(15)
+
+/** Real-time trains are polled every 6 minutes, from 06:00 to 23:00 only. */
+object TrainPolling {
+    val START: LocalTime = LocalTime.of(6, 0)
+    val END: LocalTime = LocalTime.of(23, 0)
+    val PERIOD: Duration = Duration.ofMinutes(6)
+
+    fun isActive(time: LocalTime): Boolean = time >= START && time < END
+}
 
 /** Merges the timetable with real-time updates (matched by train number and service date). */
 fun applyRealtime(

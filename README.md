@@ -71,7 +71,7 @@ agendas Famille et Anniversaires, version de l'app. Les autres réglages arriven
 | Bloc | Source | Rafraîchissement |
 |------|--------|------------------|
 | Agenda, anniversaires | Agendas du téléphone (CalendarContract, permission « Agenda ») | à chaque modification + toutes les 5 min |
-| Trains Golfe-Juan | Open data SNCF : horaires GTFS + temps réel GTFS-RT ([transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/horaires-sncf)), sans clé | horaires : vérifiés toutes les 6 h ; temps réel : 60 s, de jour uniquement |
+| Trains Golfe-Juan | Open data SNCF : horaires GTFS + temps réel GTFS-RT ([transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/horaires-sncf)), sans clé | horaires : vérifiés toutes les 6 h ; temps réel : toutes les 6 min, de 6 h à 23 h |
 | Météo du jour, pluie | [Open-Meteo](https://open-meteo.com) (sans clé), Golfe-Juan 43.57 N / 7.07 E | 30 min (nouvel essai 5 min après un échec) |
 
 Agenda : au premier lancement, accepter l'accès à l'agenda. Les agendas Google synchronisés

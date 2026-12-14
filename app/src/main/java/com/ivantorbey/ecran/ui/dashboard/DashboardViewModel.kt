@@ -16,6 +16,7 @@ import com.ivantorbey.ecran.data.weather.WeatherForecast
 import com.ivantorbey.ecran.data.weather.WeatherRepository
 import com.ivantorbey.ecran.domain.Departure
 import com.ivantorbey.ecran.domain.REALTIME_MAX_AGE
+import com.ivantorbey.ecran.domain.TrainPolling
 import com.ivantorbey.ecran.domain.applyRealtime
 import com.ivantorbey.ecran.domain.nextDepartures
 import com.ivantorbey.ecran.domain.DashboardData
@@ -67,15 +68,12 @@ class DashboardViewModel(
             .distinctUntilChanged()
             .flatMapLatest { (date, family, birthday) -> calendarRepository.observe(date, family, birthday) }
 
-    private val isNight: Flow<Boolean> =
-        combine(ticks, settingsRepository.settings) { now, settings ->
-            settings.nightSchedule.isNight(now.toLocalTime())
-        }.distinctUntilChanged()
-
-    /** Trains are polled every minute during the day only. */
+    /** Real-time trains are polled every 6 minutes, from 06:00 to 23:00 only. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private val trains: Flow<TrainBoard> =
-        isNight.flatMapLatest { night -> if (night) trainRepository.cached() else trainRepository.liveUpdates() }
+        ticks.map { TrainPolling.isActive(it.toLocalTime()) }
+            .distinctUntilChanged()
+            .flatMapLatest { active -> if (active) trainRepository.liveUpdates() else trainRepository.cached() }
 
     private data class Sources(
         val weather: WeatherForecast?,
