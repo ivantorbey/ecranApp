@@ -40,4 +40,24 @@ class PostItRulesTest {
         assertEquals(PostItRules.MAX_LENGTH, PostItRules.normalize(long).length)
         assertEquals("", PostItRules.normalize("   "))
     }
+
+    @Test
+    fun `the most recent started post-it wins, local or from the calendar`() {
+        val calendarOlder = PostIt("Agenda d'hier soir", written.minus(Duration.ofHours(2)))
+        val calendarNewer = PostIt("Agenda récent", written.plus(Duration.ofHours(1)))
+        val future = PostIt("Pas encore", written.plus(Duration.ofHours(5)))
+        val now = written.plus(Duration.ofHours(2))
+
+        assertEquals(calendarNewer, PostItRules.current(postIt, listOf(calendarOlder, calendarNewer, future), day, now))
+        assertEquals(postIt, PostItRules.current(postIt, listOf(calendarOlder, future), day, now))
+        assertEquals(calendarOlder, PostItRules.current(null, listOf(calendarOlder), day, now))
+        assertNull(PostItRules.current(null, listOf(future), day, now))
+    }
+
+    @Test
+    fun `an expired local message lets a calendar post-it show`() {
+        val calendar = PostIt("Agenda", written.plus(Duration.ofHours(1)))
+        val now = written.plus(Duration.ofMinutes(24 * 60 + 30))
+        assertEquals(calendar, PostItRules.current(postIt, listOf(calendar), day, now))
+    }
 }

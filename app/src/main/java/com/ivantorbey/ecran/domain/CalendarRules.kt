@@ -30,39 +30,47 @@ data class CalendarInstance(
 data class ResolvedCalendars(
     val familyIds: Set<Long>,
     val birthdayIds: Set<Long>,
+    val postItIds: Set<Long> = emptySet(),
+)
+
+/** Calendars chosen for each role, by display name; null = automatic, empty = none. */
+data class CalendarSelection(
+    val family: Set<String>? = null,
+    val birthdays: Set<String>? = null,
+    val postIt: Set<String>? = null,
 )
 
 private val birthdayKeywords = listOf("anniversaire", "birthday")
+private val postItKeywords = listOf("post-it", "postit", "post it")
 
 /**
- * Picks the Family and Birthdays calendars by name (case and surrounding spaces ignored).
- * Several calendars can be selected for each role.
+ * Picks the Family, Birthdays and Post-it calendars by name (case and surrounding spaces
+ * ignored). Several calendars can be selected for each role.
  *
  * A null selection means "automatic": birthdays = calendars whose name contains
- * "anniversaire" or "birthday"; family = every visible calendar that is not a birthday one.
- * An empty selection means "none".
+ * "anniversaire" or "birthday"; post-it = names containing "post-it"; family = every visible
+ * calendar that is neither. An empty selection means "none".
  */
-fun resolveCalendars(
-    calendars: List<CalendarInfo>,
-    familyNames: Set<String>?,
-    birthdayNames: Set<String>?,
-): ResolvedCalendars {
+fun resolveCalendars(calendars: List<CalendarInfo>, selection: CalendarSelection): ResolvedCalendars {
     fun Set<String>.matches(calendar: CalendarInfo) =
         any { calendar.name.trim().equals(it.trim(), ignoreCase = true) }
 
-    val birthdayIds = if (birthdayNames != null) {
-        calendars.filter { birthdayNames.matches(it) }
-    } else {
-        calendars.filter { c -> birthdayKeywords.any { c.name.contains(it, ignoreCase = true) } }
-    }.map { it.id }.toSet()
+    fun pick(names: Set<String>?, keywords: List<String>): Set<Long> =
+        if (names != null) {
+            calendars.filter { names.matches(it) }
+        } else {
+            calendars.filter { c -> keywords.any { c.name.contains(it, ignoreCase = true) } }
+        }.mapTo(HashSet()) { it.id }
 
-    val familyIds = if (familyNames != null) {
-        calendars.filter { familyNames.matches(it) }
+    val birthdayIds = pick(selection.birthdays, birthdayKeywords)
+    val postItIds = pick(selection.postIt, postItKeywords)
+    val familyIds = if (selection.family != null) {
+        calendars.filter { selection.family.matches(it) }
     } else {
-        calendars.filter { it.visible && it.id !in birthdayIds }
-    }.map { it.id }.toSet()
+        calendars.filter { it.visible && it.id !in birthdayIds && it.id !in postItIds }
+    }.mapTo(HashSet()) { it.id }
 
-    return ResolvedCalendars(familyIds, birthdayIds)
+    return ResolvedCalendars(familyIds, birthdayIds, postItIds)
 }
 
 /** Day of an all-day instance: CalendarContract stores them at midnight UTC. */
@@ -109,4 +117,21 @@ fun birthdayNames(
     .filter { it.calendarId in calendarIds && it.allDay && !it.cancelled && it.allDayDate() == date }
     .map { it.title.trim() }
     .filter { it.isNotEmpty() }
+    .distinct()
+
+/**
+ * Post-it messages from the post-it calendars: the title of each event, dated from the event
+ * start (local midnight for all-day events). Which one is shown, and for how long, is decided
+ * by [PostItRules.current].
+ */
+fun calendarPostIts(
+    instances: List<CalendarInstance>,
+    calendarIds: Set<Long>,
+    zone: ZoneId,
+): List<PostIt> = instances
+    .filter { it.calendarId in calendarIds && !it.cancelled && it.title.isNotBlank() }
+    .map { instance ->
+        val start = if (instance.allDay) instance.allDayDate().atStartOfDay(zone).toInstant() else Instant.ofEpochMilli(instance.beginMillis)
+        PostIt(PostItRules.normalize(instance.title), start)
+    }
     .distinct()

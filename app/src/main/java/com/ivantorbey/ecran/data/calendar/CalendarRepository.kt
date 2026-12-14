@@ -14,7 +14,10 @@ import androidx.core.content.ContextCompat
 import com.ivantorbey.ecran.domain.AgendaEvent
 import com.ivantorbey.ecran.domain.CalendarInfo
 import com.ivantorbey.ecran.domain.CalendarInstance
+import com.ivantorbey.ecran.domain.CalendarSelection
+import com.ivantorbey.ecran.domain.PostIt
 import com.ivantorbey.ecran.domain.birthdayNames
+import com.ivantorbey.ecran.domain.calendarPostIts
 import com.ivantorbey.ecran.domain.resolveCalendars
 import com.ivantorbey.ecran.domain.todayEvents
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +46,8 @@ import java.time.ZoneId
 data class CalendarSnapshot(
     val events: List<AgendaEvent> = emptyList(),
     val birthdays: List<String> = emptyList(),
+    /** Messages of the post-it calendars (recent events; the shown one is chosen later). */
+    val postIts: List<PostIt> = emptyList(),
     val permissionMissing: Boolean = false,
 )
 
@@ -73,8 +78,7 @@ class CalendarRepository(context: Context) {
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     fun observe(
         date: LocalDate,
-        familyNames: Set<String>?,
-        birthdayNames: Set<String>?,
+        selection: CalendarSelection,
         zone: ZoneId = ZoneId.systemDefault(),
     ): Flow<CalendarSnapshot> = permission.flatMapLatest { granted ->
         if (!granted) {
@@ -83,7 +87,7 @@ class CalendarRepository(context: Context) {
             merge(calendarChanges().debounce(500), ticker(REFRESH_MILLIS), refreshRequests)
                 .onStart { emit(Unit) }
                 .conflate()
-                .map { load(date, familyNames, birthdayNames, zone) }
+                .map { load(date, selection, zone) }
         }
     }.flowOn(Dispatchers.IO)
 
@@ -96,19 +100,15 @@ class CalendarRepository(context: Context) {
         }
     }
 
-    private fun load(
-        date: LocalDate,
-        familyNames: Set<String>?,
-        birthdayNames: Set<String>?,
-        zone: ZoneId,
-    ): CalendarSnapshot {
+    private fun load(date: LocalDate, selection: CalendarSelection, zone: ZoneId): CalendarSnapshot {
         if (!hasPermission()) return CalendarSnapshot(permissionMissing = true)
         return try {
-            val resolved = resolveCalendars(queryCalendars(), familyNames, birthdayNames)
+            val resolved = resolveCalendars(queryCalendars(), selection)
             val instances = queryInstances(date, zone)
             CalendarSnapshot(
                 events = todayEvents(instances, resolved.familyIds, date, zone),
                 birthdays = birthdayNames(instances, resolved.birthdayIds, date),
+                postIts = calendarPostIts(instances, resolved.postItIds, zone),
             )
         } catch (e: SecurityException) {
             CalendarSnapshot(permissionMissing = true)
@@ -141,9 +141,12 @@ class CalendarRepository(context: Context) {
         return result
     }
 
-    /** Instances around [date]; a day of margin on each side catches all-day events stored in UTC. */
+    /**
+     * Instances around [date]: a day of margin after it catches all-day events stored in UTC;
+     * a week before it covers post-its that are still displayed (lifetime up to 7 days).
+     */
     private fun queryInstances(date: LocalDate, zone: ZoneId): List<CalendarInstance> {
-        val begin = date.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val begin = date.minusDays(8).atStartOfDay(zone).toInstant().toEpochMilli()
         val end = date.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, begin)

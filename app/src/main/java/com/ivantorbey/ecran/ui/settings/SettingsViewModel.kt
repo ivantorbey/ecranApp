@@ -13,7 +13,12 @@ import com.ivantorbey.ecran.domain.CalendarInfo
 import com.ivantorbey.ecran.domain.PostIt
 import com.ivantorbey.ecran.domain.PostItRules
 import com.ivantorbey.ecran.domain.resolveCalendars
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -21,9 +26,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 
-enum class CalendarRole { Family, Birthdays }
+enum class CalendarRole { Family, Birthdays, PostIt }
 
 data class SettingsUiState(
     val calendars: List<CalendarInfo> = emptyList(),
@@ -31,11 +37,15 @@ data class SettingsUiState(
     /** Checked calendar ids per role (the automatic choice is shown as checked too). */
     val familyIds: Set<Long> = emptySet(),
     val birthdayIds: Set<Long> = emptySet(),
+    val postItCalendarIds: Set<Long> = emptySet(),
     val familyIsAutomatic: Boolean = true,
     val birthdaysAreAutomatic: Boolean = true,
+    val postItCalendarsAreAutomatic: Boolean = true,
     /** Current post-it, null when none or expired. */
     val postIt: PostIt? = null,
     val postItExpiresAt: LocalDateTime? = null,
+    /** The shown post-it comes from the post-it calendar (delete the event to remove it). */
+    val postItFromCalendar: Boolean = false,
     val postItLifetime: Duration = PostItRules.DEFAULT_LIFETIME,
 )
 
@@ -49,22 +59,38 @@ class SettingsViewModel(
     private val calendars = MutableStateFlow<List<CalendarInfo>>(emptyList())
     private val permissionMissing = MutableStateFlow(false)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val calendarPostIts: Flow<List<PostIt>> = settingsRepository.settings
+        .map { it.calendarSelection }
+        .distinctUntilChanged()
+        .flatMapLatest { calendarRepository.observe(LocalDate.now(clock), it) }
+        .map { it.postIts }
+
     val uiState: StateFlow<SettingsUiState> =
-        combine(calendars, permissionMissing, settingsRepository.settings, postItRepository.postIt) { list, missing, settings, stored ->
-            val resolved = resolveCalendars(list, settings.familyCalendars, settings.birthdayCalendars)
-            val postIt = PostItRules.visible(stored, settings.postItLifetime, clock.instant())
+        combine(
+            calendars,
+            permissionMissing,
+            settingsRepository.settings,
+            postItRepository.postIt,
+            calendarPostIts,
+        ) { list, missing, settings, stored, fromCalendar ->
+            val resolved = resolveCalendars(list, settings.calendarSelection)
+            val postIt = PostItRules.current(stored, fromCalendar, settings.postItLifetime, clock.instant())
             SettingsUiState(
                 calendars = list,
                 permissionMissing = missing,
                 familyIds = resolved.familyIds,
                 birthdayIds = resolved.birthdayIds,
+                postItCalendarIds = resolved.postItIds,
                 familyIsAutomatic = settings.familyCalendars == null,
                 birthdaysAreAutomatic = settings.birthdayCalendars == null,
+                postItCalendarsAreAutomatic = settings.postItCalendars == null,
                 postIt = postIt,
                 postItExpiresAt = postIt?.let {
                     LocalDateTime.ofInstant(PostItRules.expiresAt(it, settings.postItLifetime), clock.zone)
                 },
                 postItLifetime = settings.postItLifetime,
+                postItFromCalendar = postIt != null && postIt != stored,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -87,12 +113,17 @@ class SettingsViewModel(
         viewModelScope.launch {
             val state = uiState.value
             val list = calendars.value
-            val currentIds = if (role == CalendarRole.Family) state.familyIds else state.birthdayIds
+            val currentIds = when (role) {
+                CalendarRole.Family -> state.familyIds
+                CalendarRole.Birthdays -> state.birthdayIds
+                CalendarRole.PostIt -> state.postItCalendarIds
+            }
             val currentNames = list.filter { it.id in currentIds }.map { it.name }.toSet()
             val names = if (checked) currentNames + calendar.name else currentNames - calendar.name
             when (role) {
                 CalendarRole.Family -> settingsRepository.setFamilyCalendars(names)
                 CalendarRole.Birthdays -> settingsRepository.setBirthdayCalendars(names)
+                CalendarRole.PostIt -> settingsRepository.setPostItCalendars(names)
             }
             calendarRepository.refresh()
         }

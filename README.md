@@ -68,7 +68,13 @@ Appui long de **3 secondes sur l'heure** (de jour comme de nuit). Pour l'instant
 - **Post-it familial** : saisir un message (80 caractères max.), « Afficher » ou « Effacer »,
   durée d'affichage (12 h, 24 h, 48 h, 7 jours ; 24 h par défaut), « Message de test ».
   Un seul message à la fois : en écrire un nouveau remplace l'ancien.
-- **Agendas** Famille et Anniversaires (cases à cocher).
+- **Post-it à distance, par Google Agenda** : créer un agenda nommé « Post-it » (partagé avec la
+  famille si besoin). Un événement de cet agenda devient le post-it **à son heure de début** (minuit
+  pour un événement « toute la journée ») et reste affiché pendant la durée choisie ci-dessus ; son
+  **titre** est le message. Supprimer l'événement efface le post-it. Si un message a aussi été
+  saisi sur l'écran, c'est le plus récent qui s'affiche.
+- **Agendas** Famille, Anniversaires et Post-it (cases à cocher ; l'agenda Post-it n'apparaît pas
+  dans « Aujourd'hui »).
 - Version de l'app.
 
 Les autres réglages arrivent à l'étape 9. Le post-it est stocké localement (`PostItRepository`) :

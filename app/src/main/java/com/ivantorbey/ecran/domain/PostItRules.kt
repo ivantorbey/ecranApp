@@ -22,6 +22,16 @@ object PostItRules {
 
     fun expiresAt(postIt: PostIt, lifetime: Duration): Instant = postIt.createdAt.plus(lifetime)
 
+    /**
+     * The single post-it to show: among the local message and the calendar ones, the most
+     * recent that has started and not expired.
+     */
+    fun current(local: PostIt?, fromCalendar: List<PostIt>, lifetime: Duration, now: Instant): PostIt? =
+        (listOfNotNull(local) + fromCalendar)
+            .filter { !it.createdAt.isAfter(now) }
+            .mapNotNull { visible(it, lifetime, now) }
+            .maxByOrNull { it.createdAt }
+
     /** The post-it to show at [now], or null (none, empty or expired). */
     fun visible(postIt: PostIt?, lifetime: Duration, now: Instant): PostIt? =
         postIt?.takeIf { it.message.isNotBlank() && now.isBefore(expiresAt(it, lifetime)) }

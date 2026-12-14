@@ -170,14 +170,20 @@ private fun lifetimeLabel(lifetime: Duration): String =
 @Composable
 private fun PostItSection(state: SettingsUiState, actions: PostItActions) {
     val accent = LocalAccent.current
-    val current = state.postIt?.message.orEmpty()
+    // The field edits the local message; a calendar post-it is shown but not edited here.
+    val current = state.postIt?.takeUnless { state.postItFromCalendar }?.message.orEmpty()
     var draft by rememberSaveable(current) { mutableStateOf(current) }
     val keyboard = LocalSoftwareKeyboardController.current
 
     Column(Modifier.fillMaxWidth()) {
         SectionTitle(
             "Post-it familial",
-            state.postItExpiresAt?.let { "Affiché jusqu'à ${it.format(expiryFormatter)}" } ?: "Aucun message affiché",
+            when {
+                state.postIt == null -> "Aucun message affiché · on peut aussi créer un événement dans l'agenda « Post-it »"
+                state.postItFromCalendar ->
+                    "« ${state.postIt.message} » vient de l'agenda « Post-it », jusqu'à ${state.postItExpiresAt?.format(expiryFormatter)} · supprimer l'événement pour l'effacer"
+                else -> "Affiché jusqu'à ${state.postItExpiresAt?.format(expiryFormatter)}"
+            },
         )
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.Top) {
@@ -218,7 +224,7 @@ private fun PostItSection(state: SettingsUiState, actions: PostItActions) {
                         draft = ""
                         actions.clear()
                     },
-                    enabled = state.postIt != null,
+                    enabled = state.postIt != null && !state.postItFromCalendar,
                 ) { Text("Effacer", color = EcranColors.TextSecondary) }
             }
         }
@@ -272,7 +278,7 @@ private fun CalendarsSection(
         }
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             CalendarColumn(
                 title = "Agendas famille",
@@ -290,8 +296,16 @@ private fun CalendarsSection(
                 onToggle = { calendar, checked -> onToggle(CalendarRole.Birthdays, calendar, checked) },
                 modifier = Modifier.weight(1f),
             )
+            CalendarColumn(
+                title = "Agenda post-it",
+                subtitle = if (state.postItCalendarsAreAutomatic) "Automatique : nom contenant « post-it »" else "Titre de l'événement = message",
+                calendars = state.calendars,
+                checkedIds = state.postItCalendarIds,
+                onToggle = { calendar, checked -> onToggle(CalendarRole.PostIt, calendar, checked) },
+                modifier = Modifier.weight(1f),
+            )
         }
-        if (!state.familyIsAutomatic || !state.birthdaysAreAutomatic) {
+        if (!state.familyIsAutomatic || !state.birthdaysAreAutomatic || !state.postItCalendarsAreAutomatic) {
             TextButton(onClick = onReset) {
                 Text("Revenir au choix automatique", color = EcranColors.TextSecondary)
             }

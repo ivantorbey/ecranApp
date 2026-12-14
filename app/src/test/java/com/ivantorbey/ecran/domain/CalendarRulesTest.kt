@@ -17,6 +17,7 @@ class CalendarRulesTest {
         CalendarInfo(2, "Anniversaires", "a@gmail.com", visible = true),
         CalendarInfo(3, "Travail", "a@gmail.com", visible = true),
         CalendarInfo(4, "Caché", "a@gmail.com", visible = false),
+        CalendarInfo(5, "Post-it", "a@gmail.com", visible = true),
     )
 
     private fun millis(dateTime: LocalDateTime, zone: ZoneId = paris) =
@@ -35,27 +36,27 @@ class CalendarRulesTest {
 
     @Test
     fun `calendars are picked by configured names, ignoring case and spaces`() {
-        val resolved = resolveCalendars(calendars, familyNames = setOf(" famille "), birthdayNames = setOf("ANNIVERSAIRES"))
+        val resolved = resolveCalendars(calendars, CalendarSelection(family = setOf(" famille "), birthdays = setOf("ANNIVERSAIRES")))
         assertEquals(setOf(1L), resolved.familyIds)
         assertEquals(setOf(2L), resolved.birthdayIds)
     }
 
     @Test
     fun `several calendars can be selected, hidden ones included`() {
-        val resolved = resolveCalendars(calendars, familyNames = setOf("Famille", "Caché"), birthdayNames = null)
+        val resolved = resolveCalendars(calendars, CalendarSelection(family = setOf("Famille", "Caché")))
         assertEquals(setOf(1L, 4L), resolved.familyIds)
     }
 
     @Test
     fun `an empty selection selects nothing`() {
-        val resolved = resolveCalendars(calendars, familyNames = emptySet(), birthdayNames = emptySet())
+        val resolved = resolveCalendars(calendars, CalendarSelection(family = emptySet(), birthdays = emptySet(), postIt = emptySet()))
         assertTrue(resolved.familyIds.isEmpty())
         assertTrue(resolved.birthdayIds.isEmpty())
     }
 
     @Test
     fun `without configuration, birthdays by keyword and family = other visible calendars`() {
-        val resolved = resolveCalendars(calendars, familyNames = null, birthdayNames = null)
+        val resolved = resolveCalendars(calendars, CalendarSelection())
         assertEquals(setOf(2L), resolved.birthdayIds)
         assertEquals(setOf(1L, 3L), resolved.familyIds)
     }
@@ -90,6 +91,30 @@ class CalendarRulesTest {
         assertEquals(
             listOf("Léa", "Anniversaire de Tom", "Anniversaire d'Inès"),
             birthdayNames(instances, setOf(2L), today),
+        )
+    }
+
+    @Test
+    fun `the post-it calendar is found by name and kept out of the family agenda`() {
+        val resolved = resolveCalendars(calendars, CalendarSelection())
+        assertEquals(setOf(5L), resolved.postItIds)
+        assertTrue(5L !in resolved.familyIds)
+    }
+
+    @Test
+    fun `post-its from the calendar start with their event`() {
+        val instances = listOf(
+            timed(30, 5, "Rendez-vous chez Mamie samedi", today.atTime(9, 15), today.atTime(10, 15)),
+            allDay(31, 5, "Journée pyjama", today),
+            timed(32, 1, "Pas un post-it", today.atTime(9, 0), today.atTime(10, 0)),
+        )
+        val postIts = calendarPostIts(instances, setOf(5L), paris)
+        assertEquals(
+            listOf(
+                PostIt("Rendez-vous chez Mamie samedi", today.atTime(9, 15).atZone(paris).toInstant()),
+                PostIt("Journée pyjama", today.atStartOfDay(paris).toInstant()),
+            ),
+            postIts,
         )
     }
 }

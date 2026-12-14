@@ -73,10 +73,10 @@ class DashboardViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val calendar: Flow<CalendarSnapshot> =
         combine(ticks.map { it.toLocalDate() }, settingsRepository.settings) { date, settings ->
-            Triple(date, settings.familyCalendars, settings.birthdayCalendars)
+            date to settings.calendarSelection
         }
             .distinctUntilChanged()
-            .flatMapLatest { (date, family, birthday) -> calendarRepository.observe(date, family, birthday) }
+            .flatMapLatest { (date, selection) -> calendarRepository.observe(date, selection) }
 
     /** Real-time trains are polled every 6 minutes, from 06:00 to 23:00 only. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -135,7 +135,7 @@ class DashboardViewModel(
                     seaTemperature = sea?.celsius,
                     verse = verse,
                     // Re-evaluated every minute: an expired post-it disappears by itself.
-                    postIt = PostItRules.visible(postIt, settings.postItLifetime, clock.instant()),
+                    postIt = PostItRules.current(postIt, calendar.postIts, settings.postItLifetime, clock.instant()),
                     trainTowardsNice = towardsNice,
                     trainTowardsCannes = towardsCannes,
                     trainsLoading = !trains.timetableLoaded,

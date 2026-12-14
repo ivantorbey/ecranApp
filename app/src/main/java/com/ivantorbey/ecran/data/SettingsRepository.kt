@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.ivantorbey.ecran.domain.CalendarSelection
 import com.ivantorbey.ecran.domain.NightSchedule
 import com.ivantorbey.ecran.domain.PostItRules
 import kotlinx.coroutines.flow.Flow
@@ -22,9 +23,13 @@ data class AppSettings(
     /** Selected calendar display names; null = automatic choice (see resolveCalendars). */
     val familyCalendars: Set<String>? = null,
     val birthdayCalendars: Set<String>? = null,
+    val postItCalendars: Set<String>? = null,
     /** How long a post-it stays on screen. */
     val postItLifetime: Duration = PostItRules.DEFAULT_LIFETIME,
-)
+) {
+    val calendarSelection: CalendarSelection
+        get() = CalendarSelection(familyCalendars, birthdayCalendars, postItCalendars)
+}
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -36,6 +41,7 @@ class SettingsRepository(context: Context) {
         val NightEnd = intPreferencesKey("night_end_minute")
         val FamilyCalendars = stringSetPreferencesKey("family_calendars")
         val BirthdayCalendars = stringSetPreferencesKey("birthday_calendars")
+        val PostItCalendars = stringSetPreferencesKey("post_it_calendars")
         val PostItLifetimeMinutes = longPreferencesKey("post_it_lifetime_minutes")
     }
 
@@ -49,6 +55,7 @@ class SettingsRepository(context: Context) {
                 ),
                 familyCalendars = prefs[Keys.FamilyCalendars],
                 birthdayCalendars = prefs[Keys.BirthdayCalendars],
+                postItCalendars = prefs[Keys.PostItCalendars],
                 postItLifetime = prefs[Keys.PostItLifetimeMinutes]?.let { Duration.ofMinutes(it) }
                     ?: PostItRules.DEFAULT_LIFETIME,
             )
@@ -70,6 +77,10 @@ class SettingsRepository(context: Context) {
         store.edit { it[Keys.BirthdayCalendars] = names }
     }
 
+    suspend fun setPostItCalendars(names: Set<String>) {
+        store.edit { it[Keys.PostItCalendars] = names }
+    }
+
     suspend fun setPostItLifetime(lifetime: Duration) {
         store.edit { it[Keys.PostItLifetimeMinutes] = lifetime.toMinutes() }
     }
@@ -78,6 +89,7 @@ class SettingsRepository(context: Context) {
         store.edit {
             it.remove(Keys.FamilyCalendars)
             it.remove(Keys.BirthdayCalendars)
+            it.remove(Keys.PostItCalendars)
         }
     }
 
