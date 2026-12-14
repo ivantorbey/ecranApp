@@ -59,7 +59,7 @@ class FakeDashboardRepository(
                         "qu'elle soit pour nous un sujet d'allégresse et de joie !",
                     reference = "Ps 118.24",
                 ),
-                postIt = PostIt("Penser à sortir les poubelles ce soir", minute.minusHours(1)),
+                postIt = PostIt("Penser à sortir les poubelles ce soir", java.time.Instant.now()),
                 isOffline = false,
             )
         }

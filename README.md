@@ -4,10 +4,10 @@ Application Android plein écran qui transforme un téléphone posé en paysage 
 en écran d'informations familial : heure, date, agenda du jour, anniversaires, alerte pluie,
 trains au départ de Golfe-Juan, température de la mer, post-it et verset du jour.
 
-> État actuel : **étape 7** — kiosque, mode nuit, météo du jour et pluie (Open-Meteo), agenda et
+> État actuel : **étape 8** — kiosque, mode nuit, météo du jour et pluie (Open-Meteo), agenda et
 > anniversaires (agendas du téléphone, choisis dans les réglages), **trains SNCF en temps réel**
-> (open data, sans clé), température de la mer, **verset du jour**. Le post-it affiche encore un
-> message factice.
+> (open data, sans clé), température de la mer, verset du jour, **post-it familial**. Toutes les
+> données affichées sont réelles.
 
 ## Stack
 
@@ -64,8 +64,15 @@ app/src/main/java/com/ivantorbey/ecran/
 
 ## Réglages
 
-Appui long de **3 secondes sur l'heure** (de jour comme de nuit). Pour l'instant : choix des
-agendas Famille et Anniversaires, version de l'app. Les autres réglages arrivent à l'étape 9.
+Appui long de **3 secondes sur l'heure** (de jour comme de nuit). Pour l'instant :
+- **Post-it familial** : saisir un message (80 caractères max.), « Afficher » ou « Effacer »,
+  durée d'affichage (12 h, 24 h, 48 h, 7 jours ; 24 h par défaut), « Message de test ».
+  Un seul message à la fois : en écrire un nouveau remplace l'ancien.
+- **Agendas** Famille et Anniversaires (cases à cocher).
+- Version de l'app.
+
+Les autres réglages arrivent à l'étape 9. Le post-it est stocké localement (`PostItRepository`) :
+une petite page web pourra plus tard écrire au même endroit.
 
 ## Sources de données
 

@@ -1,6 +1,7 @@
 package com.ivantorbey.ecran.domain
 
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -64,7 +65,7 @@ data class Verse(
 
 data class PostIt(
     val message: String,
-    val createdAt: LocalDateTime,
+    val createdAt: Instant,
 )
 
 /** Everything the dashboard shows, independent of the current minute. */

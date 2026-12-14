@@ -8,7 +8,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ivantorbey.ecran.EcranApp
 import com.ivantorbey.ecran.data.SettingsRepository
 import com.ivantorbey.ecran.data.calendar.CalendarRepository
+import com.ivantorbey.ecran.data.postit.PostItRepository
 import com.ivantorbey.ecran.domain.CalendarInfo
+import com.ivantorbey.ecran.domain.PostIt
+import com.ivantorbey.ecran.domain.PostItRules
 import com.ivantorbey.ecran.domain.resolveCalendars
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +19,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.Duration
+import java.time.LocalDateTime
 
 enum class CalendarRole { Family, Birthdays }
 
@@ -27,19 +33,26 @@ data class SettingsUiState(
     val birthdayIds: Set<Long> = emptySet(),
     val familyIsAutomatic: Boolean = true,
     val birthdaysAreAutomatic: Boolean = true,
+    /** Current post-it, null when none or expired. */
+    val postIt: PostIt? = null,
+    val postItExpiresAt: LocalDateTime? = null,
+    val postItLifetime: Duration = PostItRules.DEFAULT_LIFETIME,
 )
 
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val calendarRepository: CalendarRepository,
+    private val postItRepository: PostItRepository,
+    private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
     private val calendars = MutableStateFlow<List<CalendarInfo>>(emptyList())
     private val permissionMissing = MutableStateFlow(false)
 
     val uiState: StateFlow<SettingsUiState> =
-        combine(calendars, permissionMissing, settingsRepository.settings) { list, missing, settings ->
+        combine(calendars, permissionMissing, settingsRepository.settings, postItRepository.postIt) { list, missing, settings, stored ->
             val resolved = resolveCalendars(list, settings.familyCalendars, settings.birthdayCalendars)
+            val postIt = PostItRules.visible(stored, settings.postItLifetime, clock.instant())
             SettingsUiState(
                 calendars = list,
                 permissionMissing = missing,
@@ -47,6 +60,11 @@ class SettingsViewModel(
                 birthdayIds = resolved.birthdayIds,
                 familyIsAutomatic = settings.familyCalendars == null,
                 birthdaysAreAutomatic = settings.birthdayCalendars == null,
+                postIt = postIt,
+                postItExpiresAt = postIt?.let {
+                    LocalDateTime.ofInstant(PostItRules.expiresAt(it, settings.postItLifetime), clock.zone)
+                },
+                postItLifetime = settings.postItLifetime,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -80,6 +98,22 @@ class SettingsViewModel(
         }
     }
 
+    // ------------------------------------------------------------------ Post-it
+
+    fun publishPostIt(message: String) {
+        viewModelScope.launch { postItRepository.publish(message) }
+    }
+
+    fun clearPostIt() {
+        viewModelScope.launch { postItRepository.clear() }
+    }
+
+    fun publishTestPostIt() = publishPostIt("Message de test : le post-it fonctionne !")
+
+    fun setPostItLifetime(lifetime: Duration) {
+        viewModelScope.launch { settingsRepository.setPostItLifetime(lifetime) }
+    }
+
     /** Back to the automatic choice for both roles. */
     fun resetCalendars() {
         viewModelScope.launch {
@@ -92,7 +126,11 @@ class SettingsViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as EcranApp
-                SettingsViewModel(app.container.settingsRepository, app.container.calendarRepository)
+                SettingsViewModel(
+                    app.container.settingsRepository,
+                    app.container.calendarRepository,
+                    app.container.postItRepository,
+                )
             }
         }
     }

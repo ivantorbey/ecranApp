@@ -4,6 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,11 +24,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,6 +42,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,11 +60,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ivantorbey.ecran.BuildConfig
 import com.ivantorbey.ecran.domain.CalendarInfo
+import com.ivantorbey.ecran.domain.PostIt
+import com.ivantorbey.ecran.domain.PostItRules
 import com.ivantorbey.ecran.ui.icons.LineIcons
 import com.ivantorbey.ecran.ui.theme.BaseText
 import com.ivantorbey.ecran.ui.theme.EcranColors
 import com.ivantorbey.ecran.ui.theme.EcranTheme
 import com.ivantorbey.ecran.ui.theme.LocalAccent
+import java.time.Duration
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun SettingsRoute(
@@ -62,8 +86,21 @@ fun SettingsRoute(
         onClose = onClose,
         onToggle = viewModel::toggle,
         onReset = viewModel::resetCalendars,
+        postItActions = PostItActions(
+            publish = viewModel::publishPostIt,
+            clear = viewModel::clearPostIt,
+            publishTest = viewModel::publishTestPostIt,
+            setLifetime = viewModel::setPostItLifetime,
+        ),
     )
 }
+
+class PostItActions(
+    val publish: (String) -> Unit = {},
+    val clear: () -> Unit = {},
+    val publishTest: () -> Unit = {},
+    val setLifetime: (Duration) -> Unit = {},
+)
 
 @Composable
 fun SettingsScreen(
@@ -71,12 +108,14 @@ fun SettingsScreen(
     onClose: () -> Unit,
     onToggle: (CalendarRole, CalendarInfo, Boolean) -> Unit,
     onReset: () -> Unit,
+    postItActions: PostItActions = PostItActions(),
 ) {
     Column(
         Modifier
             .fillMaxSize()
             .background(EcranColors.Background)
             .windowInsetsPadding(WindowInsets.displayCutout)
+            .windowInsetsPadding(WindowInsets.ime)
             .padding(horizontal = 28.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -96,6 +135,134 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(8.dp))
 
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            PostItSection(state, postItActions)
+            CalendarsSection(state, onToggle, onReset)
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, subtitle: String? = null) {
+    Column {
+        Text(title, style = BaseText.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold))
+        if (subtitle != null) {
+            Text(subtitle, style = BaseText.copy(fontSize = 13.sp, color = EcranColors.TextMuted))
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Post-it
+
+private val expiryFormatter = DateTimeFormatter.ofPattern("EEEE HH:mm", Locale.FRENCH)
+
+private fun lifetimeLabel(lifetime: Duration): String =
+    if (lifetime.toHours() % 24 == 0L && lifetime.toHours() >= 72) "${lifetime.toDays()} j" else "${lifetime.toHours()} h"
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PostItSection(state: SettingsUiState, actions: PostItActions) {
+    val accent = LocalAccent.current
+    val current = state.postIt?.message.orEmpty()
+    var draft by rememberSaveable(current) { mutableStateOf(current) }
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    Column(Modifier.fillMaxWidth()) {
+        SectionTitle(
+            "Post-it familial",
+            state.postItExpiresAt?.let { "Affiché jusqu'à ${it.format(expiryFormatter)}" } ?: "Aucun message affiché",
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.Top) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it.replace("\n", " ").take(PostItRules.MAX_LENGTH) },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Ex. : Penser à sortir les poubelles ce soir") },
+                supportingText = { Text("${draft.length} / ${PostItRules.MAX_LENGTH}") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = {
+                    actions.publish(draft)
+                    keyboard?.hide()
+                }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = accent,
+                    cursorColor = accent,
+                    focusedTextColor = EcranColors.TextPrimary,
+                    unfocusedTextColor = EcranColors.TextPrimary,
+                ),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(
+                    onClick = {
+                        actions.publish(draft)
+                        keyboard?.hide()
+                    },
+                    enabled = draft.isNotBlank() && draft.trim() != current,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = EcranColors.Background),
+                ) { Text("Afficher") }
+                OutlinedButton(
+                    onClick = {
+                        draft = ""
+                        actions.clear()
+                    },
+                    enabled = state.postIt != null,
+                ) { Text("Effacer", color = EcranColors.TextSecondary) }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        FlowRow(
+            verticalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                "Disparaît après",
+                style = BaseText.copy(fontSize = 14.sp, color = EcranColors.TextSecondary),
+                modifier = Modifier.align(Alignment.CenterVertically),
+            )
+            PostItRules.LIFETIME_CHOICES.forEach { lifetime ->
+                FilterChip(
+                    selected = lifetime == state.postItLifetime,
+                    onClick = { actions.setLifetime(lifetime) },
+                    label = { Text(lifetimeLabel(lifetime)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = accent.copy(alpha = 0.2f),
+                        selectedLabelColor = accent,
+                        labelColor = EcranColors.TextSecondary,
+                    ),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            TextButton(onClick = actions.publishTest) {
+                Text("Message de test", color = EcranColors.TextSecondary)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Calendars
+
+@Composable
+private fun CalendarsSection(
+    state: SettingsUiState,
+    onToggle: (CalendarRole, CalendarInfo, Boolean) -> Unit,
+    onReset: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        SectionTitle("Agendas")
+        Spacer(Modifier.height(10.dp))
         if (state.permissionMissing) {
             Text(
                 "L'accès à l'agenda n'est pas autorisé : Paramètres › Applications › Écran familial › Autorisations.",
@@ -103,11 +270,8 @@ fun SettingsScreen(
             )
             return@Column
         }
-
         Row(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f),
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             CalendarColumn(
@@ -120,7 +284,7 @@ fun SettingsScreen(
             )
             CalendarColumn(
                 title = "Agendas anniversaires",
-                subtitle = if (state.birthdaysAreAutomatic) "Automatique : nom contenant « anniversaire »" else "Événements « toute la journée » = prénoms",
+                subtitle = if (state.birthdaysAreAutomatic) "Automatique : nom contenant « anniversaire »" else "Événements « toute la journée »",
                 calendars = state.calendars,
                 checkedIds = state.birthdayIds,
                 onToggle = { calendar, checked -> onToggle(CalendarRole.Birthdays, calendar, checked) },
@@ -167,11 +331,9 @@ private fun CalendarColumn(
                 modifier = Modifier.padding(16.dp),
             )
         }
-        LazyColumn {
-            items(calendars, key = { it.id }) { calendar ->
-                val checked = calendar.id in checkedIds
-                CalendarRow(calendar, checked, onCheckedChange = { onToggle(calendar, it) })
-            }
+        calendars.forEach { calendar ->
+            val checked = calendar.id in checkedIds
+            CalendarRow(calendar, checked, onCheckedChange = { onToggle(calendar, it) })
         }
     }
 }
@@ -229,7 +391,14 @@ private fun SettingsPreview() {
     )
     EcranTheme {
         SettingsScreen(
-            state = SettingsUiState(calendars, familyIds = setOf(1, 4), birthdayIds = setOf(2), familyIsAutomatic = false),
+            state = SettingsUiState(
+                calendars,
+                familyIds = setOf(1, 4),
+                birthdayIds = setOf(2),
+                familyIsAutomatic = false,
+                postIt = PostIt("Penser à sortir les poubelles ce soir", Instant.now()),
+                postItExpiresAt = java.time.LocalDateTime.now().plusHours(24),
+            ),
             onClose = {},
             onToggle = { _, _, _ -> },
             onReset = {},

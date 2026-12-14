@@ -6,6 +6,7 @@ import com.ivantorbey.ecran.data.FakeDashboardRepository
 import com.ivantorbey.ecran.data.SettingsRepository
 import com.ivantorbey.ecran.data.calendar.CalendarRepository
 import com.ivantorbey.ecran.data.network.HttpClientFactory
+import com.ivantorbey.ecran.data.postit.PostItRepository
 import com.ivantorbey.ecran.data.trains.TrainRepository
 import com.ivantorbey.ecran.data.verse.VerseRepository
 import com.ivantorbey.ecran.data.weather.OpenMeteoApi
@@ -29,6 +30,7 @@ class AppContainer(context: Context) {
         SeaTemperatureRepository(OpenMeteoMarineApi(httpClient))
     }
     val verseRepository: VerseRepository by lazy { VerseRepository(appContext.assets) }
+    val postItRepository: PostItRepository by lazy { PostItRepository(appContext) }
     val trainRepository: TrainRepository by lazy {
         TrainRepository(httpClient, File(appContext.filesDir, "trains"))
     }
