@@ -4,9 +4,10 @@ Application Android plein écran qui transforme un téléphone posé en paysage 
 en écran d'informations familial : heure, date, agenda du jour, anniversaires, alerte pluie,
 trains au départ de Golfe-Juan, température de la mer, post-it et verset du jour.
 
-> État actuel : **étape 6** — kiosque, mode nuit, météo du jour et pluie (Open-Meteo), agenda et
+> État actuel : **étape 7** — kiosque, mode nuit, météo du jour et pluie (Open-Meteo), agenda et
 > anniversaires (agendas du téléphone, choisis dans les réglages), **trains SNCF en temps réel**
-> (open data, sans clé), **température de la mer**. Verset et post-it affichent encore des données factices.
+> (open data, sans clé), température de la mer, **verset du jour**. Le post-it affiche encore un
+> message factice.
 
 ## Stack
 
@@ -104,4 +105,16 @@ tombe, les dernières prévisions restent affichées avec l'indicateur « hors l
 ## Sources et licences
 
 - Polices **Space Grotesk** et **Inter** : SIL Open Font License 1.1 (voir `licenses/`).
-- Versets : Louis Segond 1910 (domaine public) — fichier `assets/versets.json` ajouté à l'étape 7.
+- **Versets** : Bible Louis Segond 1910 (domaine public), Psaumes et Proverbes, texte obtenu via
+  l'API [getBible](https://getbible.net) (traduction `ls1910`). Le fichier
+  `app/src/main/assets/versets.json` est généré par `tools/build_versets.py`, qui garde les
+  versets complets de 160 caractères au plus, sans les titres de psaumes, sans les versets qui
+  dépendent du précédent ni les plus durs (liste de mots modifiable dans le script) :
+  1 633 versets, soit plus de 4 ans sans répétition. Pour régénérer :
+  ```sh
+  curl -o 19.json https://api.getbible.net/v2/ls1910/19.json   # Psaumes
+  curl -o 20.json https://api.getbible.net/v2/ls1910/20.json   # Proverbes
+  python3 tools/build_versets.py 19.json 20.json > app/src/main/assets/versets.json
+  ```
+  Choix du jour : la liste est mélangée une fois dans un ordre fixe, le jour N affiche le
+  N-ième verset de ce mélange (stable dans la journée, différent le lendemain).

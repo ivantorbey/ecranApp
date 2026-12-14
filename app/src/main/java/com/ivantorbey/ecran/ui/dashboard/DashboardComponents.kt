@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.ivantorbey.ecran.domain.AgendaLine
 import com.ivantorbey.ecran.domain.Departure
@@ -540,6 +541,8 @@ fun PostItNote(message: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun VerseLine(text: String, reference: String, modifier: Modifier = Modifier) {
+    // Most verses fit on one line; the longest ones (up to 160 characters) use two smaller lines.
+    val long = text.length > LONG_VERSE
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         BasicText(
             text = "« $text »",
@@ -548,10 +551,15 @@ fun VerseLine(text: String, reference: String, modifier: Modifier = Modifier) {
                 fontStyle = FontStyle.Italic,
                 fontWeight = FontWeight.Light,
                 color = EcranColors.TextSecondary,
+                lineHeight = 1.25.em,
             ),
-            maxLines = 1,
+            maxLines = if (long) 2 else 1,
             overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 17.sp, stepSize = 0.5.sp),
+            autoSize = if (long) {
+                TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 15.sp, stepSize = 0.5.sp)
+            } else {
+                TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 17.sp, stepSize = 0.5.sp)
+            },
         )
         Spacer(Modifier.width(14.dp))
         Text(
@@ -561,6 +569,8 @@ fun VerseLine(text: String, reference: String, modifier: Modifier = Modifier) {
         )
     }
 }
+
+private const val LONG_VERSE = 115
 
 @Composable
 fun OfflineIndicator(modifier: Modifier = Modifier) {

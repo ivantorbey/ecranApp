@@ -12,6 +12,7 @@ import com.ivantorbey.ecran.data.calendar.CalendarRepository
 import com.ivantorbey.ecran.data.calendar.CalendarSnapshot
 import com.ivantorbey.ecran.data.trains.TrainBoard
 import com.ivantorbey.ecran.data.trains.TrainRepository
+import com.ivantorbey.ecran.data.verse.VerseRepository
 import com.ivantorbey.ecran.data.weather.SeaTemperature
 import com.ivantorbey.ecran.data.weather.SeaTemperatureRepository
 import com.ivantorbey.ecran.data.weather.WeatherForecast
@@ -19,6 +20,7 @@ import com.ivantorbey.ecran.data.weather.WeatherRepository
 import com.ivantorbey.ecran.domain.Departure
 import com.ivantorbey.ecran.domain.REALTIME_MAX_AGE
 import com.ivantorbey.ecran.domain.TrainPolling
+import com.ivantorbey.ecran.domain.Verse
 import com.ivantorbey.ecran.domain.applyRealtime
 import com.ivantorbey.ecran.domain.nextDepartures
 import com.ivantorbey.ecran.domain.DashboardData
@@ -56,6 +58,7 @@ class DashboardViewModel(
     calendarRepository: CalendarRepository,
     trainRepository: TrainRepository,
     seaTemperatureRepository: SeaTemperatureRepository,
+    verseRepository: VerseRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
@@ -83,11 +86,22 @@ class DashboardViewModel(
         val calendar: CalendarSnapshot,
         val trains: TrainBoard,
         val sea: SeaTemperature?,
+        val verse: Verse?,
     )
 
+    /** Verse of the day, picked again when the date changes. */
+    private val verse: Flow<Verse?> =
+        ticks.map { it.toLocalDate() }.distinctUntilChanged().map { verseRepository.verseFor(it) }
+
     private val sources: Flow<Sources> =
-        combine(weatherRepository.forecast, calendar, trains, seaTemperatureRepository.temperature) { weather, calendar, trains, sea ->
-            Sources(weather, calendar, trains, sea)
+        combine(
+            weatherRepository.forecast,
+            calendar,
+            trains,
+            seaTemperatureRepository.temperature,
+            verse,
+        ) { weather, calendar, trains, sea, verse ->
+            Sources(weather, calendar, trains, sea, verse)
         }
 
     val uiState: StateFlow<DashboardUiState> =
@@ -96,7 +110,7 @@ class DashboardViewModel(
             repository.data,
             settingsRepository.settings,
             sources,
-        ) { now, data, settings, (weather, calendar, trains, sea) ->
+        ) { now, data, settings, (weather, calendar, trains, sea, verse) ->
             val (towardsNice, towardsCannes) = nextTrains(trains, now)
             DashboardUiState(
                 now = now,
@@ -111,6 +125,7 @@ class DashboardViewModel(
                         ?.let { TodayWeather(it.current, it.daily) },
                     // Hidden when unavailable.
                     seaTemperature = sea?.celsius,
+                    verse = verse,
                     trainTowardsNice = towardsNice,
                     trainTowardsCannes = towardsCannes,
                     trainsLoading = !trains.timetableLoaded,
@@ -155,6 +170,7 @@ class DashboardViewModel(
                     calendarRepository = app.container.calendarRepository,
                     trainRepository = app.container.trainRepository,
                     seaTemperatureRepository = app.container.seaTemperatureRepository,
+                    verseRepository = app.container.verseRepository,
                 )
             }
         }
