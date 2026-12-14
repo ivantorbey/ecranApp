@@ -10,6 +10,7 @@ kotlinxCoroutines = "1.9.0"
 datastore = "1.1.1"
 ktor = "3.2.3"
 kotlinxSerialization = "1.9.0"
+gtfsRealtime = "0.2.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -31,6 +32,7 @@ ktor-client-content-negotiation = { group = "io.ktor", name = "ktor-client-conte
 ktor-serialization-kotlinx-json = { group = "io.ktor", name = "ktor-serialization-kotlinx-json", version.ref = "ktor" }
 ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+gtfs-realtime-bindings = { group = "org.mobilitydata", name = "gtfs-realtime-bindings", version.ref = "gtfsRealtime" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

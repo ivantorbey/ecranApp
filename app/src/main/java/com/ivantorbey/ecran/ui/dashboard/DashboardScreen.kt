@@ -183,7 +183,7 @@ private fun DayContent(state: DashboardUiState, onOpenSettings: () -> Unit) {
             TodaySection(agendaLines, Modifier.weight(1.08f), accessMissing = data.calendarAccessMissing)
             Spacer(Modifier.width(28.dp))
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                TrainsSection(data.trainTowardsNice, data.trainTowardsCannes, now)
+                TrainsSection(data.trainTowardsNice, data.trainTowardsCannes, now, loading = data.trainsLoading)
                 Spacer(Modifier.weight(1f))
                 data.weather?.let { WeatherLine(it) }
                 Spacer(Modifier.height(8.dp))

@@ -64,6 +64,7 @@ object FrenchFormat {
         TrainStatus.OnTime -> "à l'heure"
         is TrainStatus.Delayed -> "+${status.minutes}${NBSP}min"
         TrainStatus.Cancelled -> "supprimé"
+        TrainStatus.Scheduled -> "prévu"
     }
 
     fun direction(direction: Direction): String = when (direction) {

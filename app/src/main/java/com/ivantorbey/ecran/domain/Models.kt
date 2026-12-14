@@ -33,12 +33,15 @@ data class Departure(
     /** Real-time departure time (equals [baseTime] when on time). */
     val realTime: LocalDateTime,
     val isCancelled: Boolean = false,
+    /** False when no real-time data covers this train (more than ~1 h ahead): theoretical time. */
+    val hasRealtime: Boolean = true,
 ) {
     val delayMinutes: Long get() = Duration.between(baseTime, realTime).toMinutes()
 
     val status: TrainStatus
         get() = when {
             isCancelled -> TrainStatus.Cancelled
+            !hasRealtime -> TrainStatus.Scheduled
             delayMinutes > 0 -> TrainStatus.Delayed(delayMinutes)
             else -> TrainStatus.OnTime
         }
@@ -48,6 +51,8 @@ sealed interface TrainStatus {
     data object OnTime : TrainStatus
     data class Delayed(val minutes: Long) : TrainStatus
     data object Cancelled : TrainStatus
+    /** Timetable only, no real-time information yet. */
+    data object Scheduled : TrainStatus
 }
 
 data class Verse(
@@ -69,6 +74,8 @@ data class DashboardData(
     val birthdays: List<String> = emptyList(),
     val trainTowardsNice: Departure? = null,
     val trainTowardsCannes: Departure? = null,
+    /** Train timetable not downloaded yet. */
+    val trainsLoading: Boolean = false,
     val weather: TodayWeather? = null,
     val seaTemperature: Double? = null,
     val verse: Verse? = null,

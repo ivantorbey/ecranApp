@@ -6,9 +6,11 @@ import com.ivantorbey.ecran.data.FakeDashboardRepository
 import com.ivantorbey.ecran.data.SettingsRepository
 import com.ivantorbey.ecran.data.calendar.CalendarRepository
 import com.ivantorbey.ecran.data.network.HttpClientFactory
+import com.ivantorbey.ecran.data.trains.TrainRepository
 import com.ivantorbey.ecran.data.weather.OpenMeteoApi
 import com.ivantorbey.ecran.data.weather.WeatherRepository
 import io.ktor.client.HttpClient
+import java.io.File
 
 /** Manual dependency injection: one instance per process, owned by [EcranApp]. */
 class AppContainer(context: Context) {
@@ -20,4 +22,7 @@ class AppContainer(context: Context) {
 
     private val httpClient: HttpClient by lazy { HttpClientFactory.create() }
     val weatherRepository: WeatherRepository by lazy { WeatherRepository(OpenMeteoApi(httpClient)) }
+    val trainRepository: TrainRepository by lazy {
+        TrainRepository(httpClient, File(appContext.filesDir, "trains"))
+    }
 }

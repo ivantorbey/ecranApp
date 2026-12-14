@@ -261,7 +261,7 @@ private fun AgendaRow(
             overflow = TextOverflow.Ellipsis,
         )
         if (trailing != null) {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             trailing()
         }
     }
@@ -321,8 +321,8 @@ private fun Badge(text: String, color: Color) {
         text = text,
         modifier = Modifier
             .background(color.copy(alpha = 0.16f), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 3.dp),
-        style = BaseText.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = color),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        style = BaseText.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = color),
         maxLines = 1,
     )
 }
@@ -335,10 +335,18 @@ fun TrainsSection(
     towardsCannes: Departure?,
     now: LocalDateTime,
     modifier: Modifier = Modifier,
+    loading: Boolean = false,
 ) {
     Column(modifier) {
         SectionHeader("Trains · Golfe-Juan", LineIcons.Train)
         Spacer(Modifier.height(10.dp))
+        if (loading) {
+            Text(
+                "Chargement des horaires…",
+                style = BaseText.copy(fontSize = 17.sp, color = EcranColors.TextMuted),
+            )
+            return@Column
+        }
         TrainRow(Direction.TowardsNice, towardsNice, now)
         Spacer(Modifier.height(10.dp))
         TrainRow(Direction.TowardsCannes, towardsCannes, now)
@@ -426,6 +434,7 @@ private fun statusColor(status: TrainStatus): Color = when (status) {
     TrainStatus.OnTime -> EcranColors.OnTime
     is TrainStatus.Delayed -> EcranColors.Delayed
     TrainStatus.Cancelled -> EcranColors.Cancelled
+    TrainStatus.Scheduled -> EcranColors.TextMuted
 }
 
 // ---------------------------------------------------------------- Weather

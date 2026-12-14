@@ -1,15 +1,7 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-}
-
-// Secrets live in local.properties (git-ignored) and are exposed through BuildConfig.
-val localProperties = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 // versionCode = number of commits, so each new APK installs over the previous one.
@@ -28,12 +20,6 @@ android {
         targetSdk = 37
         versionCode = commitCount
         versionName = "0.1.$commitCount"
-
-        buildConfigField(
-            "String",
-            "SNCF_API_KEY",
-            "\"${localProperties.getProperty("SNCF_API_KEY", "")}\"",
-        )
     }
 
     buildTypes {
@@ -74,6 +60,7 @@ dependencies {
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.gtfs.realtime.bindings)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

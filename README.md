@@ -4,9 +4,9 @@ Application Android plein écran qui transforme un téléphone posé en paysage 
 en écran d'informations familial : heure, date, agenda du jour, anniversaires, alerte pluie,
 trains au départ de Golfe-Juan, température de la mer, post-it et verset du jour.
 
-> État actuel : **étape 4+** — kiosque, mode nuit, météo du jour et pluie (Open-Meteo), agenda et
-> anniversaires (agendas du téléphone, choisis dans les réglages). Trains, mer, verset et post-it
-> affichent encore des données factices.
+> État actuel : **étape 5** — kiosque, mode nuit, météo du jour et pluie (Open-Meteo), agenda et
+> anniversaires (agendas du téléphone, choisis dans les réglages), **trains SNCF en temps réel**
+> (open data, sans clé). Mer, verset et post-it affichent encore des données factices.
 
 ## Stack
 
@@ -16,11 +16,8 @@ coroutines · injection manuelle (`AppContainer`). minSdk 26.
 ## Installation
 
 1. Ouvrir le dossier dans Android Studio (ou utiliser `./gradlew` avec le JDK d'Android Studio).
-2. Créer/compléter `local.properties` (jamais commité) :
-   ```properties
-   sdk.dir=/chemin/vers/Android/sdk
-   SNCF_API_KEY=votre-clé-api-sncf
-   ```
+2. `local.properties` (jamais commité) ne contient que `sdk.dir=/chemin/vers/Android/sdk`
+   (Android Studio le crée tout seul). Aucune clé d'API n'est nécessaire.
 3. Construire l'APK : `./gradlew assembleRelease`
    (signé avec la clé de debug, pour une installation hors Play Store).
 4. Installer : `adb install -r app/build/outputs/apk/release/app-release.apk`
@@ -55,7 +52,7 @@ app/src/main/java/com/ivantorbey/ecran/
 ├── AppContainer.kt, EcranApp.kt   injection manuelle
 ├── MainActivity.kt
 ├── kiosk/                         fenêtre kiosque, démarrage au boot
-├── data/                          dépôts : réglages, agenda, météo (Open-Meteo), factice
+├── data/                          dépôts : réglages, agenda, météo, trains (GTFS / GTFS-RT), factice
 ├── domain/                        modèles + logique pure testée (agenda, formats FR)
 └── ui/
     ├── dashboard/                 écran principal, composants, animation de pluie
@@ -74,6 +71,7 @@ agendas Famille et Anniversaires, version de l'app. Les autres réglages arriven
 | Bloc | Source | Rafraîchissement |
 |------|--------|------------------|
 | Agenda, anniversaires | Agendas du téléphone (CalendarContract, permission « Agenda ») | à chaque modification + toutes les 5 min |
+| Trains Golfe-Juan | Open data SNCF : horaires GTFS + temps réel GTFS-RT ([transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/horaires-sncf)), sans clé | horaires : vérifiés toutes les 6 h ; temps réel : 60 s, de jour uniquement |
 | Météo du jour, pluie | [Open-Meteo](https://open-meteo.com) (sans clé), Golfe-Juan 43.57 N / 7.07 E | 30 min (nouvel essai 5 min après un échec) |
 
 Agenda : au premier lancement, accepter l'accès à l'agenda. Les agendas Google synchronisés
@@ -86,6 +84,13 @@ choix est automatique :
 - **Famille** = tous les agendas visibles sauf ceux des anniversaires.
 
 Les événements « toute la journée » de l'agenda Famille s'affichent en tête avec « Journée ».
+
+Trains : l'app télécharge le fichier d'horaires SNCF (~5 Mo, seulement s'il a changé), en
+extrait les départs de Golfe-Juan–Vallauris (UIC 87757641) pour 3 jours et les garde en cache.
+Le flux temps réel (~150 Ko) donne retards et suppressions, rapprochés par numéro de train et
+date. Il ne couvre que la prochaine heure : au-delà, l'heure est théorique (« prévu »).
+Sens : destination à l'est de Golfe-Juan (Nice, Monaco, Menton, Vintimille…) = vers Nice ;
+à l'ouest (Cannes, Grasse, Toulon, Marseille…) = vers Cannes.
 
 Météo : icône, température actuelle, ciel (« Nuageux »…) et minimales / maximales du jour,
 dans le même appel Open-Meteo que la pluie.

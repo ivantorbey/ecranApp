@@ -17,7 +17,7 @@ import java.time.temporal.ChronoUnit
 
 /**
  * Placeholder data, built around the current time so every visual state is visible.
- * Sources that are already real (rain) override their field in the ViewModel.
+ * Sources that are already real (weather, agenda, trains…) override their field in the ViewModel.
  */
 class FakeDashboardRepository(
     now: LocalDateTime = LocalDateTime.now(),
