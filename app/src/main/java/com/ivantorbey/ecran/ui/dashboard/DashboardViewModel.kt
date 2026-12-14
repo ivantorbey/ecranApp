@@ -12,6 +12,8 @@ import com.ivantorbey.ecran.data.calendar.CalendarRepository
 import com.ivantorbey.ecran.data.calendar.CalendarSnapshot
 import com.ivantorbey.ecran.data.trains.TrainBoard
 import com.ivantorbey.ecran.data.trains.TrainRepository
+import com.ivantorbey.ecran.data.weather.SeaTemperature
+import com.ivantorbey.ecran.data.weather.SeaTemperatureRepository
 import com.ivantorbey.ecran.data.weather.WeatherForecast
 import com.ivantorbey.ecran.data.weather.WeatherRepository
 import com.ivantorbey.ecran.domain.Departure
@@ -53,6 +55,7 @@ class DashboardViewModel(
     weatherRepository: WeatherRepository,
     calendarRepository: CalendarRepository,
     trainRepository: TrainRepository,
+    seaTemperatureRepository: SeaTemperatureRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
@@ -79,11 +82,12 @@ class DashboardViewModel(
         val weather: WeatherForecast?,
         val calendar: CalendarSnapshot,
         val trains: TrainBoard,
+        val sea: SeaTemperature?,
     )
 
     private val sources: Flow<Sources> =
-        combine(weatherRepository.forecast, calendar, trains) { weather, calendar, trains ->
-            Sources(weather, calendar, trains)
+        combine(weatherRepository.forecast, calendar, trains, seaTemperatureRepository.temperature) { weather, calendar, trains, sea ->
+            Sources(weather, calendar, trains, sea)
         }
 
     val uiState: StateFlow<DashboardUiState> =
@@ -92,7 +96,7 @@ class DashboardViewModel(
             repository.data,
             settingsRepository.settings,
             sources,
-        ) { now, data, settings, (weather, calendar, trains) ->
+        ) { now, data, settings, (weather, calendar, trains, sea) ->
             val (towardsNice, towardsCannes) = nextTrains(trains, now)
             DashboardUiState(
                 now = now,
@@ -105,6 +109,8 @@ class DashboardViewModel(
                     weather = weather
                         ?.takeIf { it.current != null || it.daily != null }
                         ?.let { TodayWeather(it.current, it.daily) },
+                    // Hidden when unavailable.
+                    seaTemperature = sea?.celsius,
                     trainTowardsNice = towardsNice,
                     trainTowardsCannes = towardsCannes,
                     trainsLoading = !trains.timetableLoaded,
@@ -148,6 +154,7 @@ class DashboardViewModel(
                     weatherRepository = app.container.weatherRepository,
                     calendarRepository = app.container.calendarRepository,
                     trainRepository = app.container.trainRepository,
+                    seaTemperatureRepository = app.container.seaTemperatureRepository,
                 )
             }
         }

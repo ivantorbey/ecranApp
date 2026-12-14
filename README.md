@@ -4,9 +4,9 @@ Application Android plein écran qui transforme un téléphone posé en paysage 
 en écran d'informations familial : heure, date, agenda du jour, anniversaires, alerte pluie,
 trains au départ de Golfe-Juan, température de la mer, post-it et verset du jour.
 
-> État actuel : **étape 5** — kiosque, mode nuit, météo du jour et pluie (Open-Meteo), agenda et
+> État actuel : **étape 6** — kiosque, mode nuit, météo du jour et pluie (Open-Meteo), agenda et
 > anniversaires (agendas du téléphone, choisis dans les réglages), **trains SNCF en temps réel**
-> (open data, sans clé). Mer, verset et post-it affichent encore des données factices.
+> (open data, sans clé), **température de la mer**. Verset et post-it affichent encore des données factices.
 
 ## Stack
 
@@ -72,6 +72,7 @@ agendas Famille et Anniversaires, version de l'app. Les autres réglages arriven
 |------|--------|------------------|
 | Agenda, anniversaires | Agendas du téléphone (CalendarContract, permission « Agenda ») | à chaque modification + toutes les 5 min |
 | Trains Golfe-Juan | Open data SNCF : horaires GTFS + temps réel GTFS-RT ([transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/horaires-sncf)), sans clé | horaires : vérifiés toutes les 6 h ; temps réel : toutes les 6 min, de 6 h à 23 h |
+| Température de la mer | [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) (sans clé), case marine la plus proche (baie de Golfe-Juan) | 4 h (nouvel essai 30 min après un échec) ; masquée si indisponible |
 | Météo du jour, pluie | [Open-Meteo](https://open-meteo.com) (sans clé), Golfe-Juan 43.57 N / 7.07 E | 30 min (nouvel essai 5 min après un échec) |
 
 Agenda : au premier lancement, accepter l'accès à l'agenda. Les agendas Google synchronisés

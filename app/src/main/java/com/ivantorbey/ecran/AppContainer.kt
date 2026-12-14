@@ -8,6 +8,8 @@ import com.ivantorbey.ecran.data.calendar.CalendarRepository
 import com.ivantorbey.ecran.data.network.HttpClientFactory
 import com.ivantorbey.ecran.data.trains.TrainRepository
 import com.ivantorbey.ecran.data.weather.OpenMeteoApi
+import com.ivantorbey.ecran.data.weather.OpenMeteoMarineApi
+import com.ivantorbey.ecran.data.weather.SeaTemperatureRepository
 import com.ivantorbey.ecran.data.weather.WeatherRepository
 import io.ktor.client.HttpClient
 import java.io.File
@@ -22,6 +24,9 @@ class AppContainer(context: Context) {
 
     private val httpClient: HttpClient by lazy { HttpClientFactory.create() }
     val weatherRepository: WeatherRepository by lazy { WeatherRepository(OpenMeteoApi(httpClient)) }
+    val seaTemperatureRepository: SeaTemperatureRepository by lazy {
+        SeaTemperatureRepository(OpenMeteoMarineApi(httpClient))
+    }
     val trainRepository: TrainRepository by lazy {
         TrainRepository(httpClient, File(appContext.filesDir, "trains"))
     }
