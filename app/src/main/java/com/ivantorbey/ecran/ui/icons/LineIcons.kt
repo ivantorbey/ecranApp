@@ -43,26 +43,6 @@ object LineIcons {
         }
     }
 
-    val Cake: ImageVector by lazy {
-        icon("cake") {
-            moveTo(4f, 21f)
-            horizontalLineTo(20f)
-            moveTo(5f, 21f)
-            verticalLineTo(13f)
-            horizontalLineTo(19f)
-            verticalLineTo(21f)
-            moveTo(5f, 16.5f)
-            curveTo(7f, 18f, 9f, 15f, 12f, 16.5f)
-            curveTo(15f, 18f, 17f, 15f, 19f, 16.5f)
-            moveTo(12f, 13f)
-            verticalLineTo(9f)
-            moveTo(12f, 4f)
-            curveTo(13.2f, 5.4f, 13.2f, 6.8f, 12f, 7f)
-            curveTo(10.8f, 6.8f, 10.8f, 5.4f, 12f, 4f)
-            close()
-        }
-    }
-
     val Train: ImageVector by lazy {
         icon("train") {
             moveTo(8f, 3f)
@@ -226,6 +206,28 @@ object LineIcons {
         icon("close") {
             moveTo(6f, 6f); lineTo(18f, 18f)
             moveTo(18f, 6f); lineTo(6f, 18f)
+        }
+    }
+
+    /** A single birthday candle with its flame. */
+    val Candle: ImageVector by lazy {
+        icon("candle") {
+            // Candle body
+            moveTo(9.5f, 11f)
+            horizontalLineTo(14.5f)
+            verticalLineTo(21f)
+            horizontalLineTo(9.5f)
+            close()
+            // Stripes
+            moveTo(9.5f, 14.5f); lineTo(14.5f, 13f)
+            moveTo(9.5f, 18f); lineTo(14.5f, 16.5f)
+            // Wick
+            moveTo(12f, 11f); verticalLineTo(9f)
+            // Flame
+            moveTo(12f, 2.5f)
+            curveTo(14f, 4.8f, 14f, 7.2f, 12f, 7.5f)
+            curveTo(10f, 7.2f, 10f, 4.8f, 12f, 2.5f)
+            close()
         }
     }
 }

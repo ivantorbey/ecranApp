@@ -78,7 +78,7 @@ class CalendarRulesTest {
     }
 
     @Test
-    fun `birthday names come from all-day events of the birthday calendar`() {
+    fun `birthdays are the all-day event titles of the birthday calendar, as written`() {
         val instances = listOf(
             allDay(20, 2, "Léa", today),
             allDay(21, 2, "Anniversaire de Tom", today),
@@ -87,6 +87,9 @@ class CalendarRulesTest {
             allDay(24, 1, "Vacances", today),
             timed(25, 2, "Fête", today.atTime(18, 0), today.atTime(20, 0)),
         )
-        assertEquals(listOf("Léa", "Tom", "Inès"), birthdayNames(instances, setOf(2L), today))
+        assertEquals(
+            listOf("Léa", "Anniversaire de Tom", "Anniversaire d'Inès"),
+            birthdayNames(instances, setOf(2L), today),
+        )
     }
 }

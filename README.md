@@ -79,8 +79,8 @@ sur le téléphone sont lus directement. Les agendas utilisés se choisissent da
 (plusieurs possibles pour chaque rôle, mémorisés par leur nom). Tant que rien n'est coché, le
 choix est automatique :
 - **Anniversaires** = le ou les agendas dont le nom contient « anniversaire » ou « birthday ».
-  Chaque événement « toute la journée » du jour donne une pastille ; le titre est le prénom
-  (« Anniversaire de Léa » est raccourci en « Léa »). Créer les événements en récurrence annuelle.
+  Chaque événement « toute la journée » du jour donne une pastille : une bougie suivie du titre
+  de l'événement, tel qu'il est écrit. Créer les événements en récurrence annuelle.
 - **Famille** = tous les agendas visibles sauf ceux des anniversaires.
 
 Les événements « toute la journée » de l'agenda Famille s'affichent en tête avec « Journée ».

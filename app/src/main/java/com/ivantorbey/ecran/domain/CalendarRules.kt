@@ -98,11 +98,8 @@ fun todayEvents(
         .sortedBy { it.start }
 }
 
-private val birthdayPrefix = Regex("""^(anniversaire\s+(de\s+|d['’]\s*)|birthday\s+of\s+)""", RegexOption.IGNORE_CASE)
-
 /**
- * First names celebrated on [date]: titles of the all-day events of the birthday calendars.
- * "Anniversaire de Léa" is shortened to "Léa".
+ * Birthdays of [date]: titles of the all-day events of the birthday calendars, as written.
  */
 fun birthdayNames(
     instances: List<CalendarInstance>,
@@ -110,6 +107,6 @@ fun birthdayNames(
     date: LocalDate,
 ): List<String> = instances
     .filter { it.calendarId in calendarIds && it.allDay && !it.cancelled && it.allDayDate() == date }
-    .map { it.title.trim().replace(birthdayPrefix, "").trim() }
+    .map { it.title.trim() }
     .filter { it.isNotEmpty() }
     .distinct()

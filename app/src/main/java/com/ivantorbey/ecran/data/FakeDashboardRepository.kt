@@ -36,7 +36,7 @@ class FakeDashboardRepository(
                     AgendaEvent(3, "Courses", minute.plusHours(2), minute.plusHours(3)),
                 ),
                 rain = RainAlert(start = rainStart, end = rainStart.plusHours(2)),
-                birthdays = listOf("Mamie"),
+                birthdays = listOf("Anniversaire de Mamie"),
                 trainTowardsNice = Departure(
                     direction = Direction.TowardsNice,
                     destination = "Vintimille",

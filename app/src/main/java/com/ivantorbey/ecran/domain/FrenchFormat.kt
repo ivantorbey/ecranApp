@@ -58,8 +58,6 @@ object FrenchFormat {
     /** Agenda row title for the rain block. */
     fun rainLine(alert: RainAlert): String = "Pluie jusqu'à ${hour(alert.end)}"
 
-    fun birthday(name: String): String = "Joyeux anniversaire $name !"
-
     fun trainStatus(status: TrainStatus): String = when (status) {
         TrainStatus.OnTime -> "à l'heure"
         is TrainStatus.Delayed -> "+${status.minutes}${NBSP}min"

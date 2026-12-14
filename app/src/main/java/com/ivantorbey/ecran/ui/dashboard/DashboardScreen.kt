@@ -164,8 +164,8 @@ private fun DayContent(state: DashboardUiState, onOpenSettings: () -> Unit) {
                 }
                 data.birthdays.forEach { name ->
                     InfoChip(
-                        text = FrenchFormat.birthday(name),
-                        icon = LineIcons.Cake,
+                        text = name,
+                        icon = LineIcons.Candle,
                         color = EcranColors.PostItPaper,
                     )
                 }
