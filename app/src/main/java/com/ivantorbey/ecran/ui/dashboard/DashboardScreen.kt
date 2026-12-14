@@ -1,0 +1,171 @@
+package com.ivantorbey.ecran.ui.dashboard
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ivantorbey.ecran.data.FakeDashboardRepository
+import com.ivantorbey.ecran.domain.FrenchFormat
+import com.ivantorbey.ecran.domain.buildAgendaLines
+import com.ivantorbey.ecran.ui.icons.LineIcons
+import com.ivantorbey.ecran.ui.theme.EcranColors
+import com.ivantorbey.ecran.ui.theme.EcranTheme
+import java.time.LocalDateTime
+
+/** Reference canvas: a 20:9 phone in landscape (~915 × 412 dp). Everything scales from it. */
+private val DesignWidth = 915.dp
+private val DesignHeight = 412.dp
+
+@Composable
+fun DashboardRoute(viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory)) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    DashboardScreen(state)
+}
+
+@Composable
+fun DashboardScreen(state: DashboardUiState, modifier: Modifier = Modifier) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(EcranColors.Background),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Scale the design canvas to the screen and ignore the system font scale:
+        // this is a wall display, its layout must not move.
+        val scale = minOf(maxWidth / DesignWidth, maxHeight / DesignHeight)
+        val density = LocalDensity.current
+        val scaled = remember(density, scale) { Density(density.density * scale, fontScale = 1f) }
+        val width = maxWidth / scale
+        val height = maxHeight / scale
+        CompositionLocalProvider(LocalDensity provides scaled) {
+            Box(Modifier.requiredSize(width, height)) {
+                if (state.data.rain != null) {
+                    RainOverlay(color = EcranColors.Rain, modifier = Modifier.fillMaxSize())
+                }
+                DayContent(state)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayContent(state: DashboardUiState) {
+    val data = state.data
+    val now = state.now
+    val agendaLines = remember(data.agenda, data.rain, now) {
+        buildAgendaLines(data.agenda, data.rain, now)
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 36.dp, vertical = 22.dp),
+    ) {
+        // Header: clock on the left, date and chips on the right.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            ClockText(FrenchFormat.time(now), color = EcranColors.TextPrimary)
+            Spacer(Modifier.weight(1f))
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                DateText(FrenchFormat.date(now.toLocalDate()))
+                data.rain?.let { rain ->
+                    InfoChip(
+                        text = FrenchFormat.rainChip(rain, now.toLocalTime()),
+                        icon = LineIcons.Umbrella,
+                        color = EcranColors.Rain,
+                        pulse = true,
+                    )
+                }
+                data.birthdays.forEach { name ->
+                    InfoChip(
+                        text = FrenchFormat.birthday(name),
+                        icon = LineIcons.Cake,
+                        color = EcranColors.PostItPaper,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        // Body: today | trains + sea | post-it.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) {
+            TodaySection(agendaLines, Modifier.weight(1.08f))
+            Spacer(Modifier.width(28.dp))
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                TrainsSection(data.trainTowardsNice, data.trainTowardsCannes, now)
+                Spacer(Modifier.weight(1f))
+                data.seaTemperature?.let { SeaTemperatureLine(it) }
+            }
+            data.postIt?.let { postIt ->
+                Spacer(Modifier.width(32.dp))
+                PostItNote(
+                    message = postIt.message,
+                    modifier = Modifier
+                        .width(190.dp)
+                        .padding(top = 8.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // Footer: verse of the day, offline indicator.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                data.verse?.let { VerseLine(it.text, "${it.reference} · ${it.translation}") }
+            }
+            if (data.isOffline) {
+                Spacer(Modifier.width(16.dp))
+                OfflineIndicator()
+            }
+        }
+    }
+}
+
+@Preview(widthDp = 915, heightDp = 412, showBackground = true, backgroundColor = 0xFF0E1014)
+@Composable
+private fun DashboardPreview() {
+    val now = LocalDateTime.of(2026, 12, 14, 15, 32)
+    EcranTheme {
+        DashboardScreen(DashboardUiState(now, FakeDashboardRepository.fakeData(now)))
+    }
+}
+
+@Preview(widthDp = 915, heightDp = 412, showBackground = true, backgroundColor = 0xFF0E1014)
+@Composable
+private fun DashboardEmptyPreview() {
+    val now = LocalDateTime.of(2026, 12, 14, 9, 5)
+    EcranTheme {
+        DashboardScreen(DashboardUiState(now, com.ivantorbey.ecran.domain.DashboardData(isOffline = true)))
+    }
+}
