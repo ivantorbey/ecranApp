@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ivantorbey.ecran.EcranApp
 import com.ivantorbey.ecran.data.DashboardRepository
+import com.ivantorbey.ecran.data.SettingsRepository
 import com.ivantorbey.ecran.domain.DashboardData
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -23,15 +24,23 @@ data class DashboardUiState(
     /** Current time, truncated to the minute. */
     val now: LocalDateTime,
     val data: DashboardData,
+    val isNight: Boolean = false,
 )
 
 class DashboardViewModel(
     repository: DashboardRepository,
+    settingsRepository: SettingsRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
     val uiState: StateFlow<DashboardUiState> =
-        combine(minuteTicks(), repository.data) { now, data -> DashboardUiState(now, data) }
+        combine(minuteTicks(), repository.data, settingsRepository.settings) { now, data, settings ->
+            DashboardUiState(
+                now = now,
+                data = data,
+                isNight = settings.nightSchedule.isNight(now.toLocalTime()),
+            )
+        }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
@@ -54,7 +63,10 @@ class DashboardViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as EcranApp
-                DashboardViewModel(app.container.dashboardRepository)
+                DashboardViewModel(
+                    repository = app.container.dashboardRepository,
+                    settingsRepository = app.container.settingsRepository,
+                )
             }
         }
     }

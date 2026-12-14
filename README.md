@@ -4,7 +4,7 @@ Application Android plein écran qui transforme un téléphone posé en paysage 
 en écran d'informations familial : heure, date, agenda du jour, anniversaires, alerte pluie,
 trains au départ de Golfe-Juan, température de la mer, post-it et verset du jour.
 
-> État actuel : **étape 1** — squelette du projet et écran principal avec des **données factices**.
+> État actuel : **étape 2** — écran principal (données factices) + comportement kiosque et mode nuit.
 
 ## Stack
 
@@ -25,12 +25,34 @@ coroutines · injection manuelle (`AppContainer`). minSdk 26.
 
 Tests unitaires : `./gradlew testDebugUnitTest`
 
+## Mise en place sur le téléphone (kiosque)
+
+1. Au premier lancement, accepter **« Autoriser en arrière-plan »** (exemption d'optimisation
+   de batterie).
+2. **Définir l'app comme application d'accueil** : Paramètres › Applications ›
+   Applications par défaut › Application d'accueil › *Écran familial*.
+   C'est ce qui garantit le redémarrage automatique : depuis Android 10, une app ne peut
+   pas s'ouvrir seule au boot, mais l'écran d'accueil, si.
+   Par adb : `adb shell cmd role add-role-holder android.app.role.HOME com.ivantorbey.ecran 0`
+3. Sans verrouillage (Paramètres › Écran de verrouillage › Aucun) l'écran s'affiche
+   directement ; sinon l'app s'affiche quand même par-dessus l'écran de verrouillage.
+4. Pour revenir au lanceur Samsung : remettre *One UI Home* comme application d'accueil.
+
+Comportement :
+- écran toujours allumé, barres système masquées (un glissement depuis le bord les fait
+  réapparaître brièvement), orientation paysage, bouton retour sans effet ;
+- démarrage au boot et après mise à jour de l'APK (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) ;
+- **mode nuit** de 23:00 à 06:30 (réglable plus tard dans l'écran de réglages) : fond noir,
+  heure seule en gris très sombre, luminosité minimale, position décalée toutes les 10 min
+  contre le marquage OLED, retour automatique au mode jour.
+
 ## Organisation du code
 
 ```
 app/src/main/java/com/ivantorbey/ecran/
 ├── AppContainer.kt, EcranApp.kt   injection manuelle
 ├── MainActivity.kt
+├── kiosk/                         fenêtre kiosque, démarrage au boot
 ├── data/                          dépôts (factice pour l'instant)
 ├── domain/                        modèles + logique pure testée (agenda, formats FR)
 └── ui/

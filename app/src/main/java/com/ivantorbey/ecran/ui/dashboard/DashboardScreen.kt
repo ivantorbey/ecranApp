@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,19 +19,24 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ivantorbey.ecran.data.FakeDashboardRepository
 import com.ivantorbey.ecran.domain.FrenchFormat
 import com.ivantorbey.ecran.domain.buildAgendaLines
+import com.ivantorbey.ecran.domain.nightClockShift
 import com.ivantorbey.ecran.ui.icons.LineIcons
 import com.ivantorbey.ecran.ui.theme.EcranColors
 import com.ivantorbey.ecran.ui.theme.EcranTheme
@@ -39,17 +47,24 @@ private val DesignWidth = 915.dp
 private val DesignHeight = 412.dp
 
 @Composable
-fun DashboardRoute(viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory)) {
+fun DashboardRoute(
+    onNightModeChanged: (Boolean) -> Unit,
+    viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(state.isNight) { onNightModeChanged(state.isNight) }
     DashboardScreen(state)
 }
 
 @Composable
 fun DashboardScreen(state: DashboardUiState, modifier: Modifier = Modifier) {
+    val background = if (state.isNight) Color.Black else EcranColors.Background
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(EcranColors.Background),
+            .background(background)
+            // Edge to edge: keep the content clear of the camera cutout.
+            .windowInsetsPadding(WindowInsets.displayCutout),
         contentAlignment = Alignment.Center,
     ) {
         // Scale the design canvas to the screen and ignore the system font scale:
@@ -61,12 +76,30 @@ fun DashboardScreen(state: DashboardUiState, modifier: Modifier = Modifier) {
         val height = maxHeight / scale
         CompositionLocalProvider(LocalDensity provides scaled) {
             Box(Modifier.requiredSize(width, height)) {
-                if (state.data.rain != null) {
-                    RainOverlay(color = EcranColors.Rain, modifier = Modifier.fillMaxSize())
+                if (state.isNight) {
+                    NightContent(state.now)
+                } else {
+                    if (state.data.rain != null) {
+                        RainOverlay(color = EcranColors.Rain, modifier = Modifier.fillMaxSize())
+                    }
+                    DayContent(state)
                 }
-                DayContent(state)
             }
         }
+    }
+}
+
+/** Night: pure black, the time alone in very dark grey, moved every 10 minutes (OLED). */
+@Composable
+private fun NightContent(now: LocalDateTime) {
+    val shift = remember(now) { nightClockShift(now) }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 36.dp, vertical = 28.dp),
+        contentAlignment = BiasAlignment(shift.x, shift.y),
+    ) {
+        ClockText(FrenchFormat.time(now), color = EcranColors.NightClock, fontSize = 150.sp)
     }
 }
 
@@ -167,5 +200,14 @@ private fun DashboardEmptyPreview() {
     val now = LocalDateTime.of(2026, 12, 14, 9, 5)
     EcranTheme {
         DashboardScreen(DashboardUiState(now, com.ivantorbey.ecran.domain.DashboardData(isOffline = true)))
+    }
+}
+
+@Preview(widthDp = 915, heightDp = 412, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun DashboardNightPreview() {
+    val now = LocalDateTime.of(2026, 12, 15, 2, 14)
+    EcranTheme {
+        DashboardScreen(DashboardUiState(now, FakeDashboardRepository.fakeData(now), isNight = true))
     }
 }
