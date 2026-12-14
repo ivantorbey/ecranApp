@@ -4,8 +4,8 @@ Application Android plein écran qui transforme un téléphone posé en paysage 
 en écran d'informations familial : heure, date, agenda du jour, anniversaires, alerte pluie,
 trains au départ de Golfe-Juan, température de la mer, post-it et verset du jour.
 
-> État actuel : **étape 3** — kiosque, mode nuit et **pluie réelle** (Open-Meteo). Les autres blocs
-> (agenda, trains, mer, verset, post-it) affichent encore des données factices.
+> État actuel : **étape 4** — kiosque, mode nuit, pluie (Open-Meteo), **agenda et anniversaires**
+> (agendas du téléphone). Trains, mer, verset et post-it affichent encore des données factices.
 
 ## Stack
 
@@ -54,7 +54,7 @@ app/src/main/java/com/ivantorbey/ecran/
 ├── AppContainer.kt, EcranApp.kt   injection manuelle
 ├── MainActivity.kt
 ├── kiosk/                         fenêtre kiosque, démarrage au boot
-├── data/                          dépôts : réglages, météo (Open-Meteo), factice
+├── data/                          dépôts : réglages, agenda, météo (Open-Meteo), factice
 ├── domain/                        modèles + logique pure testée (agenda, formats FR)
 └── ui/
     ├── dashboard/                 écran principal, composants, animation de pluie
@@ -66,7 +66,18 @@ app/src/main/java/com/ivantorbey/ecran/
 
 | Bloc | Source | Rafraîchissement |
 |------|--------|------------------|
+| Agenda, anniversaires | Agendas du téléphone (CalendarContract, permission « Agenda ») | à chaque modification + toutes les 5 min |
 | Pluie | [Open-Meteo](https://open-meteo.com) (sans clé), Golfe-Juan 43.57 N / 7.07 E | 30 min (nouvel essai 5 min après un échec) |
+
+Agenda : au premier lancement, accepter l'accès à l'agenda. Les agendas Google synchronisés
+sur le téléphone sont lus directement. En attendant l'écran de réglages (étape 9), le choix est
+automatique :
+- **Anniversaires** = le ou les agendas dont le nom contient « anniversaire » ou « birthday ».
+  Chaque événement « toute la journée » du jour donne une pastille ; le titre est le prénom
+  (« Anniversaire de Léa » est raccourci en « Léa »). Créer les événements en récurrence annuelle.
+- **Famille** = tous les agendas visibles sauf ceux des anniversaires.
+
+Les événements « toute la journée » de l'agenda Famille s'affichent en tête avec « Journée ».
 
 Pluie : une heure est pluvieuse si précipitations ≥ 0,2 mm **ou** probabilité ≥ 60 %.
 L'alerte est le premier bloc d'heures pluvieuses consécutives restant aujourd'hui ; elle est

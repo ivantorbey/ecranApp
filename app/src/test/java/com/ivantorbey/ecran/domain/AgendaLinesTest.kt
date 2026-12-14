@@ -59,4 +59,21 @@ class AgendaLinesTest {
         assertEquals(1L, minutesUntil(at(10), at(10).plusSeconds(10)))
         assertEquals(0L, minutesUntil(at(10), at(9)))
     }
+
+    @Test
+    fun `all-day events come first and are never the next event`() {
+        val allDay = AgendaEvent(9, "Vacances", day, day.plusDays(1), allDay = true)
+        val lines = buildAgendaLines(listOf(event(1, 12, 13), allDay), rain = null, now = at(10))
+            .filterIsInstance<AgendaLine.Event>()
+        assertEquals(listOf(9L, 1L), lines.map { it.event.id })
+        assertEquals(listOf(LineState.AllDay, LineState.Next), lines.map { it.state })
+    }
+
+    @Test
+    fun `past rows are dropped before an all-day row`() {
+        val allDay = AgendaEvent(9, "Vacances", day, day.plusDays(1), allDay = true)
+        val events = listOf(allDay, event(1, 8, 9), event(2, 12, 13), event(3, 14, 15), event(4, 16, 17))
+        val lines = buildAgendaLines(events, rain = null, now = at(10), maxLines = 4)
+        assertEquals(listOf(9L, 2L, 3L, 4L), lines.map { (it as AgendaLine.Event).event.id })
+    }
 }

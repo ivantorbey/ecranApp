@@ -4,6 +4,7 @@ import android.content.Context
 import com.ivantorbey.ecran.data.DashboardRepository
 import com.ivantorbey.ecran.data.FakeDashboardRepository
 import com.ivantorbey.ecran.data.SettingsRepository
+import com.ivantorbey.ecran.data.calendar.CalendarRepository
 import com.ivantorbey.ecran.data.network.HttpClientFactory
 import com.ivantorbey.ecran.data.weather.OpenMeteoApi
 import com.ivantorbey.ecran.data.weather.RainRepository
@@ -15,6 +16,7 @@ class AppContainer(context: Context) {
 
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(appContext) }
     val dashboardRepository: DashboardRepository by lazy { FakeDashboardRepository() }
+    val calendarRepository: CalendarRepository by lazy { CalendarRepository(appContext) }
 
     private val httpClient: HttpClient by lazy { HttpClientFactory.create() }
     val rainRepository: RainRepository by lazy { RainRepository(OpenMeteoApi(httpClient)) }

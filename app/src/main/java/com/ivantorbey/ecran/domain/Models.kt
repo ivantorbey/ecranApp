@@ -10,6 +10,7 @@ data class AgendaEvent(
     val title: String,
     val start: LocalDateTime,
     val end: LocalDateTime,
+    val allDay: Boolean = false,
 )
 
 /**
@@ -71,6 +72,8 @@ data class DashboardData(
     val seaTemperature: Double? = null,
     val verse: Verse? = null,
     val postIt: PostIt? = null,
+    /** READ_CALENDAR not granted: the agenda cannot be shown. */
+    val calendarAccessMissing: Boolean = false,
     /** True when at least one source failed and cached data is shown. */
     val isOffline: Boolean = false,
 )

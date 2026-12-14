@@ -180,11 +180,21 @@ fun SectionHeader(title: String, icon: ImageVector, modifier: Modifier = Modifie
 // ---------------------------------------------------------------- Agenda
 
 @Composable
-fun TodaySection(lines: List<AgendaLine>, modifier: Modifier = Modifier) {
+fun TodaySection(
+    lines: List<AgendaLine>,
+    modifier: Modifier = Modifier,
+    accessMissing: Boolean = false,
+) {
     Column(modifier) {
         SectionHeader("Aujourd'hui", LineIcons.Calendar)
         Spacer(Modifier.height(10.dp))
-        if (lines.isEmpty()) {
+        if (accessMissing) {
+            Text(
+                "Accès à l'agenda non autorisé",
+                style = BaseText.copy(fontSize = 17.sp, color = EcranColors.TextMuted),
+            )
+            Spacer(Modifier.height(6.dp))
+        } else if (lines.isEmpty()) {
             Text(
                 "Rien de prévu aujourd'hui",
                 style = BaseText.copy(fontSize = 19.sp, color = EcranColors.TextMuted),
@@ -210,6 +220,7 @@ private fun AgendaRow(
     strike: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    timeIsLabel: Boolean = false,
 ) {
     val decoration = if (strike) TextDecoration.LineThrough else TextDecoration.None
     Row(
@@ -221,13 +232,18 @@ private fun AgendaRow(
         Text(
             text = time,
             modifier = Modifier.width(70.dp),
-            style = TextStyle(
-                fontFamily = SpaceGrotesk,
-                fontWeight = FontWeight.Medium,
-                fontSize = 21.sp,
-                color = timeColor,
-                textDecoration = decoration,
-            ),
+            style = if (timeIsLabel) {
+                BaseText.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = timeColor)
+            } else {
+                TextStyle(
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 21.sp,
+                    color = timeColor,
+                    textDecoration = decoration,
+                )
+            },
+            maxLines = 1,
         )
         if (leading != null) {
             leading()
@@ -278,6 +294,13 @@ private fun EventRow(line: AgendaLine.Event) {
             title = line.event.title,
             timeColor = EcranColors.TextSecondary,
             titleColor = EcranColors.TextPrimary,
+        )
+        LineState.AllDay -> AgendaRow(
+            time = "Journée",
+            title = line.event.title,
+            timeColor = EcranColors.TextSecondary,
+            titleColor = EcranColors.TextPrimary,
+            timeIsLabel = true,
         )
     }
 }

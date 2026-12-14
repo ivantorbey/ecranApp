@@ -152,7 +152,7 @@ private fun DayContent(state: DashboardUiState) {
                 .fillMaxWidth()
                 .weight(1f),
         ) {
-            TodaySection(agendaLines, Modifier.weight(1.08f))
+            TodaySection(agendaLines, Modifier.weight(1.08f), accessMissing = data.calendarAccessMissing)
             Spacer(Modifier.width(28.dp))
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 TrainsSection(data.trainTowardsNice, data.trainTowardsCannes, now)

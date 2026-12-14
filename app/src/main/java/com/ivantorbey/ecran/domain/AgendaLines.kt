@@ -4,7 +4,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-enum class LineState { Past, Ongoing, Next, Upcoming }
+enum class LineState { Past, Ongoing, Next, Upcoming, AllDay }
 
 /** A row of the "Aujourd'hui" list: a calendar event or the rain block. */
 sealed interface AgendaLine {
@@ -30,8 +30,8 @@ sealed interface AgendaLine {
 /**
  * Builds the rows of the "Aujourd'hui" list.
  *
- * Events are sorted by start time; the rain block is inserted as a row. The first event
- * that has not started yet is the [LineState.Next] one. When there are more than
+ * Events are sorted by start time (all-day events first); the rain block is inserted as a
+ * row. The first timed event that has not started yet is the [LineState.Next] one. When there are more than
  * [maxLines] rows, the oldest past rows are dropped first, then the latest ones.
  */
 fun buildAgendaLines(
@@ -40,11 +40,12 @@ fun buildAgendaLines(
     now: LocalDateTime,
     maxLines: Int = 4,
 ): List<AgendaLine> {
-    val sorted = events.sortedBy { it.start }
-    val nextId = sorted.firstOrNull { it.start > now }?.id
+    val sorted = events.sortedWith(compareBy({ !it.allDay }, { it.start }))
+    val nextId = sorted.firstOrNull { !it.allDay && it.start > now }?.id
 
     val eventLines = sorted.map { event ->
         when {
+            event.allDay -> AgendaLine.Event(event, LineState.AllDay)
             event.id == nextId -> AgendaLine.Event(
                 event = event,
                 state = LineState.Next,
@@ -63,12 +64,17 @@ fun buildAgendaLines(
         AgendaLine.Rain(alert, start, state)
     }
 
-    val all = (eventLines + listOfNotNull(rainLine)).sortedBy { it.start }
+    val all = (eventLines + listOfNotNull(rainLine))
+        .sortedWith(compareBy({ it.state != LineState.AllDay }, { it.start }))
     if (all.size <= maxLines) return all
 
-    val pastCount = all.count { it.state == LineState.Past }
-    val dropPast = minOf(pastCount, all.size - maxLines)
-    return all.drop(dropPast).take(maxLines)
+    // Drop the oldest past rows first (wherever they sit in the list), then the latest rows.
+    val excess = all.size - maxLines
+    val droppedPast = all.filter { it.state == LineState.Past }
+        .sortedBy { it.start }
+        .take(excess)
+        .toSet()
+    return all.filterNot { it in droppedPast }.take(maxLines)
 }
 
 /** Whole minutes from [now] to [target], rounded up, never negative. */

@@ -8,10 +8,18 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ivantorbey.ecran.EcranApp
 import com.ivantorbey.ecran.data.DashboardRepository
 import com.ivantorbey.ecran.data.SettingsRepository
+import com.ivantorbey.ecran.data.calendar.CalendarRepository
+import com.ivantorbey.ecran.data.calendar.CalendarSnapshot
 import com.ivantorbey.ecran.data.weather.RainRepository
 import com.ivantorbey.ecran.domain.DashboardData
 import com.ivantorbey.ecran.domain.findRainAlert
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,19 +41,36 @@ class DashboardViewModel(
     repository: DashboardRepository,
     settingsRepository: SettingsRepository,
     rainRepository: RainRepository,
+    calendarRepository: CalendarRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
+    private val ticks: SharedFlow<LocalDateTime> =
+        minuteTicks().shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    /** Re-queried when the day or the chosen calendars change. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val calendar: Flow<CalendarSnapshot> =
+        combine(ticks.map { it.toLocalDate() }, settingsRepository.settings) { date, settings ->
+            Triple(date, settings.familyCalendarName, settings.birthdayCalendarName)
+        }
+            .distinctUntilChanged()
+            .flatMapLatest { (date, family, birthday) -> calendarRepository.observe(date, family, birthday) }
+
     val uiState: StateFlow<DashboardUiState> =
         combine(
-            minuteTicks(),
+            ticks,
             repository.data,
             settingsRepository.settings,
             rainRepository.forecast,
-        ) { now, data, settings, rain ->
+            calendar,
+        ) { now, data, settings, rain, calendar ->
             DashboardUiState(
                 now = now,
                 data = data.copy(
+                    agenda = calendar.events,
+                    birthdays = calendar.birthdays,
+                    calendarAccessMissing = calendar.permissionMissing,
                     // Recomputed every minute: a rain block that is over disappears right away.
                     rain = rain?.let { findRainAlert(it.hours, now) },
                     isOffline = data.isOffline || rain?.isStale == true,
@@ -79,6 +104,7 @@ class DashboardViewModel(
                     repository = app.container.dashboardRepository,
                     settingsRepository = app.container.settingsRepository,
                     rainRepository = app.container.rainRepository,
+                    calendarRepository = app.container.calendarRepository,
                 )
             }
         }

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.ivantorbey.ecran.domain.NightSchedule
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +16,9 @@ import java.time.LocalTime
 /** User settings. More fields join this class with the settings screen (step 9). */
 data class AppSettings(
     val nightSchedule: NightSchedule = NightSchedule(),
+    /** Calendar display names; null = automatic choice (see resolveCalendars). */
+    val familyCalendarName: String? = null,
+    val birthdayCalendarName: String? = null,
 )
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -25,6 +29,8 @@ class SettingsRepository(context: Context) {
     private object Keys {
         val NightStart = intPreferencesKey("night_start_minute")
         val NightEnd = intPreferencesKey("night_end_minute")
+        val FamilyCalendar = stringPreferencesKey("family_calendar_name")
+        val BirthdayCalendar = stringPreferencesKey("birthday_calendar_name")
     }
 
     val settings: Flow<AppSettings> = store.data
@@ -35,6 +41,8 @@ class SettingsRepository(context: Context) {
                     start = prefs[Keys.NightStart]?.toLocalTime() ?: defaults.start,
                     end = prefs[Keys.NightEnd]?.toLocalTime() ?: defaults.end,
                 ),
+                familyCalendarName = prefs[Keys.FamilyCalendar],
+                birthdayCalendarName = prefs[Keys.BirthdayCalendar],
             )
         }
         .distinctUntilChanged()
@@ -43,6 +51,13 @@ class SettingsRepository(context: Context) {
         store.edit {
             it[Keys.NightStart] = schedule.start.toMinuteOfDay()
             it[Keys.NightEnd] = schedule.end.toMinuteOfDay()
+        }
+    }
+
+    suspend fun setCalendars(familyName: String?, birthdayName: String?) {
+        store.edit {
+            if (familyName.isNullOrBlank()) it.remove(Keys.FamilyCalendar) else it[Keys.FamilyCalendar] = familyName
+            if (birthdayName.isNullOrBlank()) it.remove(Keys.BirthdayCalendar) else it[Keys.BirthdayCalendar] = birthdayName
         }
     }
 
