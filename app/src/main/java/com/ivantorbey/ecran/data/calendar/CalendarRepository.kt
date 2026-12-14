@@ -73,8 +73,8 @@ class CalendarRepository(context: Context) {
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     fun observe(
         date: LocalDate,
-        familyName: String?,
-        birthdayName: String?,
+        familyNames: Set<String>?,
+        birthdayNames: Set<String>?,
         zone: ZoneId = ZoneId.systemDefault(),
     ): Flow<CalendarSnapshot> = permission.flatMapLatest { granted ->
         if (!granted) {
@@ -83,19 +83,28 @@ class CalendarRepository(context: Context) {
             merge(calendarChanges().debounce(500), ticker(REFRESH_MILLIS), refreshRequests)
                 .onStart { emit(Unit) }
                 .conflate()
-                .map { load(date, familyName, birthdayName, zone) }
+                .map { load(date, familyNames, birthdayNames, zone) }
         }
     }.flowOn(Dispatchers.IO)
 
-    /** All calendars of the device, for the settings screen. */
+    /** All calendars of the device, for the settings screen, sorted by account then name. */
     suspend fun calendars(): List<CalendarInfo> = withContext(Dispatchers.IO) {
-        if (hasPermission()) queryCalendars() else emptyList()
+        if (hasPermission()) {
+            queryCalendars().sortedWith(compareBy({ it.accountName.lowercase() }, { it.name.lowercase() }))
+        } else {
+            emptyList()
+        }
     }
 
-    private fun load(date: LocalDate, familyName: String?, birthdayName: String?, zone: ZoneId): CalendarSnapshot {
+    private fun load(
+        date: LocalDate,
+        familyNames: Set<String>?,
+        birthdayNames: Set<String>?,
+        zone: ZoneId,
+    ): CalendarSnapshot {
         if (!hasPermission()) return CalendarSnapshot(permissionMissing = true)
         return try {
-            val resolved = resolveCalendars(queryCalendars(), familyName, birthdayName)
+            val resolved = resolveCalendars(queryCalendars(), familyNames, birthdayNames)
             val instances = queryInstances(date, zone)
             CalendarSnapshot(
                 events = todayEvents(instances, resolved.familyIds, date, zone),
@@ -115,6 +124,7 @@ class CalendarRepository(context: Context) {
             CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
             CalendarContract.Calendars.ACCOUNT_NAME,
             CalendarContract.Calendars.VISIBLE,
+            CalendarContract.Calendars.CALENDAR_COLOR,
         )
         val result = mutableListOf<CalendarInfo>()
         resolver.query(CalendarContract.Calendars.CONTENT_URI, projection, null, null, null)?.use { c ->
@@ -124,6 +134,7 @@ class CalendarRepository(context: Context) {
                     name = c.getString(1).orEmpty(),
                     accountName = c.getString(2).orEmpty(),
                     visible = c.getInt(3) == 1,
+                    color = c.getInt(4),
                 )
             }
         }

@@ -1,6 +1,8 @@
 package com.ivantorbey.ecran.data.weather
 
 import com.ivantorbey.ecran.data.network.HttpClientFactory
+import com.ivantorbey.ecran.domain.CurrentWeather
+import com.ivantorbey.ecran.domain.DailyWeather
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
@@ -14,13 +16,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 
-class RainRepositoryTest {
+class WeatherRepositoryTest {
     private val sample = """
         {"latitude":43.57,"longitude":7.07,"timezone":"Europe/Paris",
          "hourly_units":{"time":"iso8601","precipitation":"mm","precipitation_probability":"%"},
          "hourly":{"time":["2026-12-14T16:00","2026-12-14T17:00","2026-12-14T18:00"],
                    "precipitation":[0.00,0.40,null],
-                   "precipitation_probability":[10,80,65]}}
+                   "precipitation_probability":[10,80,65]},
+         "current":{"time":"2026-12-14T16:00","interval":900,"temperature_2m":11.4,"weather_code":3,"is_day":0},
+         "daily":{"time":["2026-12-14"],"temperature_2m_max":[16.5],"temperature_2m_min":[8.7],"weather_code":[61]}}
     """.trimIndent()
 
     private var fail = false
@@ -33,7 +37,7 @@ class RainRepositoryTest {
             respond(sample, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
         }
     }
-    private val repository = RainRepository(OpenMeteoApi(HttpClientFactory.create(engine)))
+    private val repository = WeatherRepository(OpenMeteoApi(HttpClientFactory.create(engine)))
 
     @Test
     fun `parses the hourly forecast`() = runTest {
@@ -45,6 +49,14 @@ class RainRepositoryTest {
         assertEquals(80, hours[1].probabilityPercent)
         assertEquals(null, hours[2].precipitationMm)
         assertFalse(repository.current.value!!.isStale)
+    }
+
+    @Test
+    fun `parses current weather and today's range`() = runTest {
+        repository.refresh()
+        val forecast = repository.current.value!!
+        assertEquals(CurrentWeather(11.4, 3, isDay = false), forecast.current)
+        assertEquals(DailyWeather(min = 8.7, max = 16.5, weatherCode = 61), forecast.daily)
     }
 
     @Test

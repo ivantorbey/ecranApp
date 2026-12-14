@@ -10,8 +10,9 @@ import com.ivantorbey.ecran.data.DashboardRepository
 import com.ivantorbey.ecran.data.SettingsRepository
 import com.ivantorbey.ecran.data.calendar.CalendarRepository
 import com.ivantorbey.ecran.data.calendar.CalendarSnapshot
-import com.ivantorbey.ecran.data.weather.RainRepository
+import com.ivantorbey.ecran.data.weather.WeatherRepository
 import com.ivantorbey.ecran.domain.DashboardData
+import com.ivantorbey.ecran.domain.TodayWeather
 import com.ivantorbey.ecran.domain.findRainAlert
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -40,7 +41,7 @@ data class DashboardUiState(
 class DashboardViewModel(
     repository: DashboardRepository,
     settingsRepository: SettingsRepository,
-    rainRepository: RainRepository,
+    weatherRepository: WeatherRepository,
     calendarRepository: CalendarRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
@@ -52,7 +53,7 @@ class DashboardViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val calendar: Flow<CalendarSnapshot> =
         combine(ticks.map { it.toLocalDate() }, settingsRepository.settings) { date, settings ->
-            Triple(date, settings.familyCalendarName, settings.birthdayCalendarName)
+            Triple(date, settings.familyCalendars, settings.birthdayCalendars)
         }
             .distinctUntilChanged()
             .flatMapLatest { (date, family, birthday) -> calendarRepository.observe(date, family, birthday) }
@@ -62,9 +63,9 @@ class DashboardViewModel(
             ticks,
             repository.data,
             settingsRepository.settings,
-            rainRepository.forecast,
+            weatherRepository.forecast,
             calendar,
-        ) { now, data, settings, rain, calendar ->
+        ) { now, data, settings, weather, calendar ->
             DashboardUiState(
                 now = now,
                 data = data.copy(
@@ -72,8 +73,11 @@ class DashboardViewModel(
                     birthdays = calendar.birthdays,
                     calendarAccessMissing = calendar.permissionMissing,
                     // Recomputed every minute: a rain block that is over disappears right away.
-                    rain = rain?.let { findRainAlert(it.hours, now) },
-                    isOffline = data.isOffline || rain?.isStale == true,
+                    rain = weather?.let { findRainAlert(it.hours, now) },
+                    weather = weather
+                        ?.takeIf { it.current != null || it.daily != null }
+                        ?.let { TodayWeather(it.current, it.daily) },
+                    isOffline = data.isOffline || weather?.isStale == true,
                 ),
                 isNight = settings.nightSchedule.isNight(now.toLocalTime()),
             )
@@ -103,7 +107,7 @@ class DashboardViewModel(
                 DashboardViewModel(
                     repository = app.container.dashboardRepository,
                     settingsRepository = app.container.settingsRepository,
-                    rainRepository = app.container.rainRepository,
+                    weatherRepository = app.container.weatherRepository,
                     calendarRepository = app.container.calendarRepository,
                 )
             }

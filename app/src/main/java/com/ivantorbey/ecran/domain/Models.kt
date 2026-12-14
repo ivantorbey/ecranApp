@@ -69,6 +69,7 @@ data class DashboardData(
     val birthdays: List<String> = emptyList(),
     val trainTowardsNice: Departure? = null,
     val trainTowardsCannes: Departure? = null,
+    val weather: TodayWeather? = null,
     val seaTemperature: Double? = null,
     val verse: Verse? = null,
     val postIt: PostIt? = null,

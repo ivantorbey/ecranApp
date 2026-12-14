@@ -1,6 +1,9 @@
 package com.ivantorbey.ecran.data
 
 import com.ivantorbey.ecran.domain.AgendaEvent
+import com.ivantorbey.ecran.domain.CurrentWeather
+import com.ivantorbey.ecran.domain.DailyWeather
+import com.ivantorbey.ecran.domain.TodayWeather
 import com.ivantorbey.ecran.domain.DashboardData
 import com.ivantorbey.ecran.domain.Departure
 import com.ivantorbey.ecran.domain.Direction
@@ -45,6 +48,10 @@ class FakeDashboardRepository(
                     destination = "Grasse",
                     baseTime = minute.plusMinutes(12),
                     realTime = minute.plusMinutes(16),
+                ),
+                weather = TodayWeather(
+                    current = CurrentWeather(temperature = 14.3, weatherCode = 2, isDay = true),
+                    daily = DailyWeather(min = 8.7, max = 16.5, weatherCode = 2),
                 ),
                 seaTemperature = 16.2,
                 verse = Verse(

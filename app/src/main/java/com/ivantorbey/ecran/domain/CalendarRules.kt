@@ -12,6 +12,8 @@ data class CalendarInfo(
     val name: String,
     val accountName: String,
     val visible: Boolean,
+    /** ARGB colour of the calendar. */
+    val color: Int = 0,
 )
 
 /** An occurrence of an event (CalendarContract.Instances). Times in epoch millis. */
@@ -34,26 +36,28 @@ private val birthdayKeywords = listOf("anniversaire", "birthday")
 
 /**
  * Picks the Family and Birthdays calendars by name (case and surrounding spaces ignored).
+ * Several calendars can be selected for each role.
  *
- * Without a configured name: birthdays = calendars whose name contains "anniversaire" or
- * "birthday"; family = every visible calendar that is not a birthday one.
+ * A null selection means "automatic": birthdays = calendars whose name contains
+ * "anniversaire" or "birthday"; family = every visible calendar that is not a birthday one.
+ * An empty selection means "none".
  */
 fun resolveCalendars(
     calendars: List<CalendarInfo>,
-    familyName: String?,
-    birthdayName: String?,
+    familyNames: Set<String>?,
+    birthdayNames: Set<String>?,
 ): ResolvedCalendars {
-    fun matches(calendar: CalendarInfo, name: String) =
-        calendar.name.trim().equals(name.trim(), ignoreCase = true)
+    fun Set<String>.matches(calendar: CalendarInfo) =
+        any { calendar.name.trim().equals(it.trim(), ignoreCase = true) }
 
-    val birthdayIds = if (!birthdayName.isNullOrBlank()) {
-        calendars.filter { matches(it, birthdayName) }
+    val birthdayIds = if (birthdayNames != null) {
+        calendars.filter { birthdayNames.matches(it) }
     } else {
         calendars.filter { c -> birthdayKeywords.any { c.name.contains(it, ignoreCase = true) } }
     }.map { it.id }.toSet()
 
-    val familyIds = if (!familyName.isNullOrBlank()) {
-        calendars.filter { matches(it, familyName) }
+    val familyIds = if (familyNames != null) {
+        calendars.filter { familyNames.matches(it) }
     } else {
         calendars.filter { it.visible && it.id !in birthdayIds }
     }.map { it.id }.toSet()

@@ -5,7 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.ivantorbey.ecran.domain.NightSchedule
 import kotlinx.coroutines.flow.Flow
@@ -16,9 +16,9 @@ import java.time.LocalTime
 /** User settings. More fields join this class with the settings screen (step 9). */
 data class AppSettings(
     val nightSchedule: NightSchedule = NightSchedule(),
-    /** Calendar display names; null = automatic choice (see resolveCalendars). */
-    val familyCalendarName: String? = null,
-    val birthdayCalendarName: String? = null,
+    /** Selected calendar display names; null = automatic choice (see resolveCalendars). */
+    val familyCalendars: Set<String>? = null,
+    val birthdayCalendars: Set<String>? = null,
 )
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -29,8 +29,8 @@ class SettingsRepository(context: Context) {
     private object Keys {
         val NightStart = intPreferencesKey("night_start_minute")
         val NightEnd = intPreferencesKey("night_end_minute")
-        val FamilyCalendar = stringPreferencesKey("family_calendar_name")
-        val BirthdayCalendar = stringPreferencesKey("birthday_calendar_name")
+        val FamilyCalendars = stringSetPreferencesKey("family_calendars")
+        val BirthdayCalendars = stringSetPreferencesKey("birthday_calendars")
     }
 
     val settings: Flow<AppSettings> = store.data
@@ -41,8 +41,8 @@ class SettingsRepository(context: Context) {
                     start = prefs[Keys.NightStart]?.toLocalTime() ?: defaults.start,
                     end = prefs[Keys.NightEnd]?.toLocalTime() ?: defaults.end,
                 ),
-                familyCalendarName = prefs[Keys.FamilyCalendar],
-                birthdayCalendarName = prefs[Keys.BirthdayCalendar],
+                familyCalendars = prefs[Keys.FamilyCalendars],
+                birthdayCalendars = prefs[Keys.BirthdayCalendars],
             )
         }
         .distinctUntilChanged()
@@ -54,10 +54,18 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    suspend fun setCalendars(familyName: String?, birthdayName: String?) {
+    suspend fun setFamilyCalendars(names: Set<String>) {
+        store.edit { it[Keys.FamilyCalendars] = names }
+    }
+
+    suspend fun setBirthdayCalendars(names: Set<String>) {
+        store.edit { it[Keys.BirthdayCalendars] = names }
+    }
+
+    suspend fun clearCalendarSelection() {
         store.edit {
-            if (familyName.isNullOrBlank()) it.remove(Keys.FamilyCalendar) else it[Keys.FamilyCalendar] = familyName
-            if (birthdayName.isNullOrBlank()) it.remove(Keys.BirthdayCalendar) else it[Keys.BirthdayCalendar] = birthdayName
+            it.remove(Keys.FamilyCalendars)
+            it.remove(Keys.BirthdayCalendars)
         }
     }
 

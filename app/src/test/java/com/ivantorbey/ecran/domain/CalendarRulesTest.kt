@@ -34,15 +34,28 @@ class CalendarRulesTest {
     )
 
     @Test
-    fun `calendars are picked by configured name, ignoring case and spaces`() {
-        val resolved = resolveCalendars(calendars, familyName = " famille ", birthdayName = "ANNIVERSAIRES")
+    fun `calendars are picked by configured names, ignoring case and spaces`() {
+        val resolved = resolveCalendars(calendars, familyNames = setOf(" famille "), birthdayNames = setOf("ANNIVERSAIRES"))
         assertEquals(setOf(1L), resolved.familyIds)
         assertEquals(setOf(2L), resolved.birthdayIds)
     }
 
     @Test
+    fun `several calendars can be selected, hidden ones included`() {
+        val resolved = resolveCalendars(calendars, familyNames = setOf("Famille", "Caché"), birthdayNames = null)
+        assertEquals(setOf(1L, 4L), resolved.familyIds)
+    }
+
+    @Test
+    fun `an empty selection selects nothing`() {
+        val resolved = resolveCalendars(calendars, familyNames = emptySet(), birthdayNames = emptySet())
+        assertTrue(resolved.familyIds.isEmpty())
+        assertTrue(resolved.birthdayIds.isEmpty())
+    }
+
+    @Test
     fun `without configuration, birthdays by keyword and family = other visible calendars`() {
-        val resolved = resolveCalendars(calendars, familyName = null, birthdayName = null)
+        val resolved = resolveCalendars(calendars, familyNames = null, birthdayNames = null)
         assertEquals(setOf(2L), resolved.birthdayIds)
         assertEquals(setOf(1L, 3L), resolved.familyIds)
     }

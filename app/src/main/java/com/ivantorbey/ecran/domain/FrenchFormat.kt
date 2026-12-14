@@ -41,6 +41,12 @@ object FrenchFormat {
     fun temperature(celsius: Double): String =
         String.format(french, "%.1f", celsius) + "${NBSP}°C"
 
+    /** "11°", "-2°" (rounded, typographic minus). */
+    fun degrees(celsius: Double): String {
+        val rounded = Math.round(celsius).toInt()
+        return if (rounded < 0) "\u2212${-rounded}°" else "$rounded°"
+    }
+
     /** Chip shown under the date. */
     fun rainChip(alert: RainAlert, now: LocalTime): String =
         if (alert.start.isAfter(now)) {

@@ -26,7 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -49,15 +54,29 @@ private val DesignHeight = 412.dp
 @Composable
 fun DashboardRoute(
     onNightModeChanged: (Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.isNight) { onNightModeChanged(state.isNight) }
-    DashboardScreen(state)
+    DashboardScreen(state, onOpenSettings = onOpenSettings)
+}
+
+/** Hidden entry to the settings: keep a finger on the clock for 3 seconds. */
+private fun Modifier.longPress3s(onLongPress: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        val released = withTimeoutOrNull(3_000) { waitForUpOrCancellation() }
+        if (released == null) onLongPress()
+    }
 }
 
 @Composable
-fun DashboardScreen(state: DashboardUiState, modifier: Modifier = Modifier) {
+fun DashboardScreen(
+    state: DashboardUiState,
+    modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
+) {
     val background = if (state.isNight) Color.Black else EcranColors.Background
     BoxWithConstraints(
         modifier = modifier
@@ -77,12 +96,12 @@ fun DashboardScreen(state: DashboardUiState, modifier: Modifier = Modifier) {
         CompositionLocalProvider(LocalDensity provides scaled) {
             Box(Modifier.requiredSize(width, height)) {
                 if (state.isNight) {
-                    NightContent(state.now)
+                    NightContent(state.now, onOpenSettings)
                 } else {
                     if (state.data.rain != null) {
                         RainOverlay(color = EcranColors.Rain, modifier = Modifier.fillMaxSize())
                     }
-                    DayContent(state)
+                    DayContent(state, onOpenSettings)
                 }
             }
         }
@@ -91,7 +110,7 @@ fun DashboardScreen(state: DashboardUiState, modifier: Modifier = Modifier) {
 
 /** Night: pure black, the time alone in very dark grey, moved every 10 minutes (OLED). */
 @Composable
-private fun NightContent(now: LocalDateTime) {
+private fun NightContent(now: LocalDateTime, onOpenSettings: () -> Unit) {
     val shift = remember(now) { nightClockShift(now) }
     Box(
         modifier = Modifier
@@ -99,12 +118,17 @@ private fun NightContent(now: LocalDateTime) {
             .padding(horizontal = 36.dp, vertical = 28.dp),
         contentAlignment = BiasAlignment(shift.x, shift.y),
     ) {
-        ClockText(FrenchFormat.time(now), color = EcranColors.NightClock, fontSize = 150.sp)
+        ClockText(
+            FrenchFormat.time(now),
+            color = EcranColors.NightClock,
+            fontSize = 150.sp,
+            modifier = Modifier.longPress3s(onOpenSettings),
+        )
     }
 }
 
 @Composable
-private fun DayContent(state: DashboardUiState) {
+private fun DayContent(state: DashboardUiState, onOpenSettings: () -> Unit) {
     val data = state.data
     val now = state.now
     val agendaLines = remember(data.agenda, data.rain, now) {
@@ -118,7 +142,11 @@ private fun DayContent(state: DashboardUiState) {
     ) {
         // Header: clock on the left, date and chips on the right.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            ClockText(FrenchFormat.time(now), color = EcranColors.TextPrimary)
+            ClockText(
+                FrenchFormat.time(now),
+                color = EcranColors.TextPrimary,
+                modifier = Modifier.longPress3s(onOpenSettings),
+            )
             Spacer(Modifier.weight(1f))
             Column(
                 horizontalAlignment = Alignment.End,
@@ -157,6 +185,8 @@ private fun DayContent(state: DashboardUiState) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 TrainsSection(data.trainTowardsNice, data.trainTowardsCannes, now)
                 Spacer(Modifier.weight(1f))
+                data.weather?.let { WeatherLine(it) }
+                Spacer(Modifier.height(8.dp))
                 data.seaTemperature?.let { SeaTemperatureLine(it) }
             }
             data.postIt?.let { postIt ->

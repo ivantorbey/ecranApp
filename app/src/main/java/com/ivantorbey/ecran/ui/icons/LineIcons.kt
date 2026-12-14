@@ -130,4 +130,102 @@ object LineIcons {
             lineTo(21f, 21f)
         }
     }
+
+    // ------------------------------------------------------------ Weather
+
+    private fun PathBuilder.cloud(dx: Float = 0f, dy: Float = 0f) {
+        // Flat-bottomed cloud, ~4..20 x 8..18
+        moveTo(7f + dx, 18f + dy)
+        horizontalLineTo(17f + dx)
+        arcTo(3.5f, 3.5f, 0f, isMoreThanHalf = false, isPositiveArc = false, x1 = 17f + dx, y1 = 11f + dy)
+        arcTo(5f, 5f, 0f, isMoreThanHalf = false, isPositiveArc = false, x1 = 7.6f + dx, y1 = 9.6f + dy)
+        arcTo(4.2f, 4.2f, 0f, isMoreThanHalf = false, isPositiveArc = false, x1 = 7f + dx, y1 = 18f + dy)
+        close()
+    }
+
+    val Sun: ImageVector by lazy {
+        icon("sun") {
+            moveTo(12f, 8f)
+            arcTo(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 11.99f, y1 = 8f)
+            close()
+            // Rays
+            moveTo(12f, 2.5f); verticalLineTo(4.5f)
+            moveTo(12f, 19.5f); verticalLineTo(21.5f)
+            moveTo(2.5f, 12f); horizontalLineTo(4.5f)
+            moveTo(19.5f, 12f); horizontalLineTo(21.5f)
+            moveTo(5.3f, 5.3f); lineTo(6.7f, 6.7f)
+            moveTo(17.3f, 17.3f); lineTo(18.7f, 18.7f)
+            moveTo(5.3f, 18.7f); lineTo(6.7f, 17.3f)
+            moveTo(17.3f, 6.7f); lineTo(18.7f, 5.3f)
+        }
+    }
+
+    val Moon: ImageVector by lazy {
+        icon("moon") {
+            moveTo(20f, 14.5f)
+            arcTo(8f, 8f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 9.5f, y1 = 4f)
+            arcTo(6.5f, 6.5f, 0f, isMoreThanHalf = false, isPositiveArc = false, x1 = 20f, y1 = 14.5f)
+            close()
+        }
+    }
+
+    val CloudSun: ImageVector by lazy {
+        icon("cloud_sun") {
+            // Sun peeking behind the cloud (top-left)
+            moveTo(5.2f, 9.2f)
+            arcTo(3.5f, 3.5f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 11.6f, y1 = 7.2f)
+            moveTo(8.5f, 1.8f); verticalLineTo(3.2f)
+            moveTo(2.6f, 7.5f); horizontalLineTo(4f)
+            moveTo(4.4f, 3.4f); lineTo(5.4f, 4.4f)
+            moveTo(12.6f, 3.4f); lineTo(11.6f, 4.4f)
+            cloud(dx = 1f, dy = 2f)
+        }
+    }
+
+    val Cloud: ImageVector by lazy { icon("cloud") { cloud(dy = 1f) } }
+
+    val CloudRain: ImageVector by lazy {
+        icon("cloud_rain") {
+            cloud(dy = -3f)
+            moveTo(8f, 18f); lineTo(7f, 21f)
+            moveTo(12f, 18f); lineTo(11f, 21f)
+            moveTo(16f, 18f); lineTo(15f, 21f)
+        }
+    }
+
+    val CloudSnow: ImageVector by lazy {
+        icon("cloud_snow") {
+            cloud(dy = -3f)
+            moveTo(8f, 19f); lineTo(8.1f, 19f)
+            moveTo(12f, 21f); lineTo(12.1f, 21f)
+            moveTo(16f, 19f); lineTo(16.1f, 19f)
+        }
+    }
+
+    val CloudStorm: ImageVector by lazy {
+        icon("cloud_storm") {
+            cloud(dy = -3f)
+            moveTo(12.5f, 16f)
+            lineTo(10.5f, 19f)
+            horizontalLineTo(13.5f)
+            lineTo(11.5f, 22f)
+        }
+    }
+
+    val Fog: ImageVector by lazy {
+        icon("fog") {
+            moveTo(4f, 8f); horizontalLineTo(20f)
+            moveTo(6f, 12f); horizontalLineTo(18f)
+            moveTo(4f, 16f); horizontalLineTo(20f)
+        }
+    }
+
+    // ------------------------------------------------------------ UI
+
+    val Close: ImageVector by lazy {
+        icon("close") {
+            moveTo(6f, 6f); lineTo(18f, 18f)
+            moveTo(18f, 6f); lineTo(6f, 18f)
+        }
+    }
 }

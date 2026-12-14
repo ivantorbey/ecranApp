@@ -49,7 +49,11 @@ import com.ivantorbey.ecran.domain.Departure
 import com.ivantorbey.ecran.domain.Direction
 import com.ivantorbey.ecran.domain.FrenchFormat
 import com.ivantorbey.ecran.domain.LineState
+import com.ivantorbey.ecran.domain.TodayWeather
 import com.ivantorbey.ecran.domain.TrainStatus
+import com.ivantorbey.ecran.domain.WeatherKind
+import com.ivantorbey.ecran.domain.label
+import com.ivantorbey.ecran.domain.weatherKind
 import com.ivantorbey.ecran.domain.minutesUntil
 import com.ivantorbey.ecran.ui.icons.LineIcons
 import com.ivantorbey.ecran.ui.theme.BaseText
@@ -429,6 +433,63 @@ private fun statusColor(status: TrainStatus): Color = when (status) {
     TrainStatus.OnTime -> EcranColors.OnTime
     is TrainStatus.Delayed -> EcranColors.Delayed
     TrainStatus.Cancelled -> EcranColors.Cancelled
+}
+
+// ---------------------------------------------------------------- Weather
+
+private fun weatherIcon(kind: WeatherKind, isDay: Boolean): ImageVector = when (kind) {
+    WeatherKind.Clear -> if (isDay) LineIcons.Sun else LineIcons.Moon
+    WeatherKind.PartlyCloudy -> if (isDay) LineIcons.CloudSun else LineIcons.Cloud
+    WeatherKind.Cloudy -> LineIcons.Cloud
+    WeatherKind.Fog -> LineIcons.Fog
+    WeatherKind.Drizzle, WeatherKind.Rain, WeatherKind.Showers -> LineIcons.CloudRain
+    WeatherKind.Snow -> LineIcons.CloudSnow
+    WeatherKind.Storm -> LineIcons.CloudStorm
+}
+
+/** "☁ 11° Nuageux · 9° / 17°" — current weather and today's range. */
+@Composable
+fun WeatherLine(weather: TodayWeather, modifier: Modifier = Modifier) {
+    val current = weather.current
+    val code = current?.weatherCode ?: weather.daily?.weatherCode ?: return
+    val isDay = current?.isDay ?: true
+    val kind = weatherKind(code)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            weatherIcon(kind, isDay),
+            contentDescription = null,
+            tint = EcranColors.TextPrimary,
+            modifier = Modifier.size(30.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        if (current != null) {
+            Text(
+                FrenchFormat.degrees(current.temperature),
+                style = TextStyle(
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 30.sp,
+                    color = EcranColors.TextPrimary,
+                ),
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(12.dp))
+        }
+        Column {
+            Text(
+                kind.label(isDay),
+                style = BaseText.copy(fontSize = 17.sp, color = EcranColors.TextPrimary),
+                maxLines = 1,
+            )
+            weather.daily?.let { daily ->
+                Text(
+                    "${FrenchFormat.degrees(daily.min)} / ${FrenchFormat.degrees(daily.max)}",
+                    style = BaseText.copy(fontSize = 14.sp, color = EcranColors.TextSecondary),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- Sea, post-it, verse

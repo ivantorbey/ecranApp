@@ -7,7 +7,12 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.ivantorbey.ecran.kiosk.KioskWindow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.ivantorbey.ecran.ui.dashboard.DashboardRoute
+import com.ivantorbey.ecran.ui.settings.SettingsRoute
 import com.ivantorbey.ecran.ui.theme.EcranTheme
 
 class MainActivity : ComponentActivity() {
@@ -35,9 +40,19 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) { }
         setContent {
             EcranTheme {
-                DashboardRoute(
-                    onNightModeChanged = { night -> KioskWindow.setNightBrightness(this, night) },
-                )
+                var showSettings by rememberSaveable { mutableStateOf(false) }
+                if (showSettings) {
+                    SettingsRoute(
+                        onClose = { showSettings = false },
+                        // Normal brightness while editing, even at night.
+                        onOpened = { KioskWindow.setNightBrightness(this, night = false) },
+                    )
+                } else {
+                    DashboardRoute(
+                        onNightModeChanged = { night -> KioskWindow.setNightBrightness(this, night) },
+                        onOpenSettings = { showSettings = true },
+                    )
+                }
             }
         }
     }
