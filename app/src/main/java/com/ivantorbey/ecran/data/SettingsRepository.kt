@@ -7,14 +7,17 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.ivantorbey.ecran.domain.CalendarSelection
 import com.ivantorbey.ecran.domain.NightSchedule
+import com.ivantorbey.ecran.domain.Place
 import com.ivantorbey.ecran.domain.PostItRules
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 import java.time.Duration
 import java.time.LocalTime
 
@@ -41,6 +44,8 @@ data class AppSettings(
     val postItCalendars: Set<String>? = null,
     /** How long a post-it stays on screen. */
     val postItLifetime: Duration = PostItRules.DEFAULT_LIFETIME,
+    /** Town of the weather and rain blocks. */
+    val weatherPlace: Place = Place.GolfeJuan,
 ) {
     val calendarSelection: CalendarSelection
         get() = CalendarSelection(familyCalendars, birthdayCalendars, postItCalendars)
@@ -62,6 +67,8 @@ class SettingsRepository(context: Context) {
         val ShowVerse = booleanPreferencesKey("show_verse")
         val ShowSea = booleanPreferencesKey("show_sea_temperature")
         val ShowPostIt = booleanPreferencesKey("show_post_it")
+        /** A [Place] as JSON. */
+        val WeatherPlace = stringPreferencesKey("weather_place")
     }
 
     val settings: Flow<AppSettings> = store.data
@@ -81,6 +88,7 @@ class SettingsRepository(context: Context) {
                 postItCalendars = prefs[Keys.PostItCalendars],
                 postItLifetime = prefs[Keys.PostItLifetimeMinutes]?.let { Duration.ofMinutes(it) }
                     ?: PostItRules.DEFAULT_LIFETIME,
+                weatherPlace = prefs[Keys.WeatherPlace]?.toPlace() ?: Place.GolfeJuan,
             )
         }
         .distinctUntilChanged()
@@ -124,6 +132,10 @@ class SettingsRepository(context: Context) {
         store.edit { it[Keys.PostItLifetimeMinutes] = lifetime.toMinutes() }
     }
 
+    suspend fun setWeatherPlace(place: Place) {
+        store.edit { it[Keys.WeatherPlace] = Json.encodeToString(Place.serializer(), place) }
+    }
+
     suspend fun clearCalendarSelection() {
         store.edit {
             it.remove(Keys.FamilyCalendars)
@@ -131,6 +143,9 @@ class SettingsRepository(context: Context) {
             it.remove(Keys.PostItCalendars)
         }
     }
+
+    private fun String.toPlace(): Place? =
+        runCatching { Json.decodeFromString(Place.serializer(), this) }.getOrNull()
 
     private fun Int.toLocalTime(): LocalTime = LocalTime.of(this / 60 % 24, this % 60)
     private fun LocalTime.toMinuteOfDay(): Int = hour * 60 + minute

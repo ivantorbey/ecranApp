@@ -9,6 +9,7 @@ import com.ivantorbey.ecran.data.network.HttpClientFactory
 import com.ivantorbey.ecran.data.postit.PostItRepository
 import com.ivantorbey.ecran.data.trains.TrainRepository
 import com.ivantorbey.ecran.data.verse.VerseRepository
+import com.ivantorbey.ecran.data.weather.GeocodingApi
 import com.ivantorbey.ecran.data.weather.OpenMeteoApi
 import com.ivantorbey.ecran.data.weather.OpenMeteoMarineApi
 import com.ivantorbey.ecran.data.weather.SeaTemperatureCache
@@ -16,6 +17,7 @@ import com.ivantorbey.ecran.data.weather.SeaTemperatureRepository
 import com.ivantorbey.ecran.data.weather.WeatherCache
 import com.ivantorbey.ecran.data.weather.WeatherRepository
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.flow.map
 import java.io.File
 
 /** Manual dependency injection: one instance per process, owned by [EcranApp]. */
@@ -33,8 +35,10 @@ class AppContainer(context: Context) {
         WeatherRepository(
             api = OpenMeteoApi(httpClient),
             cache = JsonFileStore(File(cacheDir, "weather.json"), WeatherCache.serializer()),
+            place = settingsRepository.settings.map { it.weatherPlace },
         )
     }
+    val geocodingApi: GeocodingApi by lazy { GeocodingApi(httpClient) }
     val seaTemperatureRepository: SeaTemperatureRepository by lazy {
         SeaTemperatureRepository(
             api = OpenMeteoMarineApi(httpClient),

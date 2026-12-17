@@ -20,6 +20,8 @@ data class DailyWeather(
 data class TodayWeather(
     val current: CurrentWeather?,
     val daily: DailyWeather?,
+    /** Town name, null at home (Golfe-Juan): nothing to point out. */
+    val placeName: String? = null,
 )
 
 enum class WeatherKind { Clear, PartlyCloudy, Cloudy, Fog, Drizzle, Rain, Showers, Snow, Storm }

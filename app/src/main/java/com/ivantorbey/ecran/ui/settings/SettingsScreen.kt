@@ -66,6 +66,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ivantorbey.ecran.BuildConfig
 import com.ivantorbey.ecran.data.ACCENT_CHOICES
 import com.ivantorbey.ecran.domain.CalendarInfo
+import com.ivantorbey.ecran.domain.Place
 import com.ivantorbey.ecran.domain.PostIt
 import com.ivantorbey.ecran.domain.PostItRules
 import com.ivantorbey.ecran.ui.icons.LineIcons
@@ -99,6 +100,10 @@ fun SettingsRoute(
             publishTest = viewModel::publishTestPostIt,
             setLifetime = viewModel::setPostItLifetime,
         ),
+        weatherActions = WeatherActions(
+            search = viewModel::searchPlace,
+            choose = viewModel::setWeatherPlace,
+        ),
         screenActions = ScreenActions(
             setNightStart = { viewModel.setNightStart(it) },
             setNightEnd = { viewModel.setNightEnd(it) },
@@ -125,6 +130,11 @@ class ScreenActions(
     val stopTests: () -> Unit = {},
 )
 
+class WeatherActions(
+    val search: (String) -> Unit = {},
+    val choose: (Place) -> Unit = {},
+)
+
 class PostItActions(
     val publish: (String) -> Unit = {},
     val clear: () -> Unit = {},
@@ -140,6 +150,7 @@ fun SettingsScreen(
     onReset: () -> Unit,
     postItActions: PostItActions = PostItActions(),
     screenActions: ScreenActions = ScreenActions(),
+    weatherActions: WeatherActions = WeatherActions(),
 ) {
     Column(
         Modifier
@@ -174,6 +185,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             PostItSection(state, postItActions)
+            WeatherSection(state, weatherActions)
             ScreenSection(state, screenActions)
             CalendarsSection(state, onToggle, onReset)
             TestsSection(state, screenActions)
@@ -288,6 +300,100 @@ private fun PostItSection(state: SettingsUiState, actions: PostItActions) {
                 Text("Message de test", color = EcranColors.TextSecondary)
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------- Weather
+
+@Composable
+private fun WeatherSection(state: SettingsUiState, actions: WeatherActions) {
+    val accent = LocalAccent.current
+    val place = state.settings.weatherPlace
+    var query by rememberSaveable { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun choose(chosen: Place) {
+        actions.choose(chosen)
+        query = ""
+        keyboard?.hide()
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        SectionTitle(
+            "Météo",
+            listOf(place.name, place.details).filter { it.isNotBlank() }.joinToString(", ") +
+                " · température, ciel et pluie (la mer et les trains restent à Golfe-Juan)",
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = {
+                    query = it.replace("\n", " ")
+                    actions.search(query)
+                },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Chercher une autre ville") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Search,
+                ),
+                // Already searched while typing; hiding the keyboard makes room for the results.
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = accent,
+                    cursorColor = accent,
+                    focusedTextColor = EcranColors.TextPrimary,
+                    unfocusedTextColor = EcranColors.TextPrimary,
+                ),
+            )
+            if (place != Place.GolfeJuan) {
+                Spacer(Modifier.width(12.dp))
+                OutlinedButton(onClick = { choose(Place.GolfeJuan) }) {
+                    Text("Revenir à Golfe-Juan", color = EcranColors.TextSecondary)
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth()) {
+            when (val search = state.placeSearch) {
+                PlaceSearch.Idle -> Unit
+                PlaceSearch.Loading -> SearchMessage("Recherche…")
+                PlaceSearch.Failed -> SearchMessage("Recherche impossible : vérifier la connexion internet")
+                is PlaceSearch.Found -> {
+                    if (search.places.isEmpty()) SearchMessage("Aucune ville trouvée")
+                    search.places.forEach { found -> PlaceRow(found, onClick = { choose(found) }) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchMessage(text: String) {
+    Text(
+        text,
+        style = BaseText.copy(fontSize = 15.sp, color = EcranColors.TextSecondary),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+}
+
+@Composable
+private fun PlaceRow(place: Place, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(place.name, style = BaseText.copy(fontSize = 16.sp), maxLines = 1)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            place.details,
+            style = BaseText.copy(fontSize = 13.sp, color = EcranColors.TextMuted),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

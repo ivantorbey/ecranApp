@@ -3,6 +3,7 @@ package com.ivantorbey.ecran.data.weather
 import com.ivantorbey.ecran.domain.CurrentWeather
 import com.ivantorbey.ecran.domain.DailyWeather
 import com.ivantorbey.ecran.domain.HourlyRain
+import com.ivantorbey.ecran.domain.Place
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -11,12 +12,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDateTime
 
-/** Golfe-Juan / Vallauris. */
-object GolfeJuan {
-    const val LATITUDE = 43.57
-    const val LONGITUDE = 7.07
-    const val TIMEZONE = "Europe/Paris"
-}
+/**
+ * Timezone of the screen, used whatever the town: rain hours are compared with the clock
+ * on the wall, so they must not be in the local time of a distant town.
+ */
+internal const val SCREEN_TIMEZONE = "Europe/Paris"
 
 /** What one Open-Meteo call returns for today. */
 data class OpenMeteoForecast(
@@ -30,14 +30,14 @@ class OpenMeteoApi(
     private val client: HttpClient,
     private val baseUrl: String = "https://api.open-meteo.com/v1/forecast",
 ) {
-    suspend fun forecast(): OpenMeteoForecast {
+    suspend fun forecast(place: Place): OpenMeteoForecast {
         val response: ForecastResponse = client.get(baseUrl) {
-            parameter("latitude", GolfeJuan.LATITUDE)
-            parameter("longitude", GolfeJuan.LONGITUDE)
+            parameter("latitude", place.latitude)
+            parameter("longitude", place.longitude)
             parameter("hourly", "precipitation,precipitation_probability")
             parameter("current", "temperature_2m,weather_code,is_day")
             parameter("daily", "temperature_2m_max,temperature_2m_min,weather_code")
-            parameter("timezone", GolfeJuan.TIMEZONE)
+            parameter("timezone", SCREEN_TIMEZONE)
             parameter("forecast_days", 1)
         }.body()
         return OpenMeteoForecast(

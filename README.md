@@ -76,6 +76,10 @@ Appui long de **3 secondes sur l'heure** (de jour comme de nuit) :
   pour un événement « toute la journée ») et reste affiché pendant la durée choisie ci-dessus ; son
   **titre** est le message. Supprimer l'événement efface le post-it. Si un message a aussi été
   saisi sur l'écran, c'est le plus récent qui s'affiche.
+- **Météo** : chercher une ville (partout dans le monde) et la toucher pour afficher sa météo.
+  La température, le ciel et l'alerte pluie suivent la ville choisie, dont le nom s'affiche à côté
+  des minimales / maximales ; la mer et les trains restent à Golfe-Juan. Les heures de pluie sont
+  toujours données à l'heure française.
 - **Agendas** Famille, Anniversaires et Post-it (cases à cocher ; l'agenda Post-it n'apparaît pas
   dans « Aujourd'hui »).
 - **Écran** : heures du mode nuit, couleur d'accent (6 teintes, orange par défaut), affichage
@@ -94,7 +98,8 @@ pourra plus tard écrire au même endroit.
 | Agenda, anniversaires | Agendas du téléphone (CalendarContract, permission « Agenda ») | à chaque modification + toutes les 5 min |
 | Trains Golfe-Juan | Open data SNCF : horaires GTFS + temps réel GTFS-RT ([transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/horaires-sncf)), sans clé | horaires : vérifiés toutes les 6 h ; temps réel : toutes les 6 min, de 6 h à 23 h |
 | Température de la mer | [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) (sans clé), case marine la plus proche (baie de Golfe-Juan) | 4 h (nouvel essai 30 min après un échec) ; masquée si indisponible |
-| Météo du jour, pluie | [Open-Meteo](https://open-meteo.com) (sans clé), Golfe-Juan 43.57 N / 7.07 E | 30 min (nouvel essai 5 min après un échec) |
+| Météo du jour, pluie | [Open-Meteo](https://open-meteo.com) (sans clé), Golfe-Juan (43.57 N / 7.07 E) ou la ville choisie | 30 min (nouvel essai 5 min après un échec) |
+| Recherche de ville | [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) (sans clé) | à la saisie, dans les réglages |
 
 Seuls les événements à venir (ou en cours) s'affichent, 4 au maximum.
 

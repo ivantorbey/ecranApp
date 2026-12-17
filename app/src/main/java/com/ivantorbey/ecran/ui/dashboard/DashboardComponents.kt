@@ -450,7 +450,7 @@ private fun weatherIcon(kind: WeatherKind, isDay: Boolean): ImageVector = when (
     WeatherKind.Storm -> LineIcons.CloudStorm
 }
 
-/** "☁ 11° Nuageux · 9° / 17°" — current weather and today's range. */
+/** "☁ 11° Nuageux · 9° / 17° · Annecy" — current weather, today's range, town when not home. */
 @Composable
 fun WeatherLine(weather: TodayWeather, modifier: Modifier = Modifier) {
     val current = weather.current
@@ -484,11 +484,14 @@ fun WeatherLine(weather: TodayWeather, modifier: Modifier = Modifier) {
                 style = BaseText.copy(fontSize = 17.sp, color = EcranColors.TextPrimary),
                 maxLines = 1,
             )
-            weather.daily?.let { daily ->
+            val range = weather.daily?.let { "${FrenchFormat.degrees(it.min)} / ${FrenchFormat.degrees(it.max)}" }
+            val details = listOfNotNull(range, weather.placeName)
+            if (details.isNotEmpty()) {
                 Text(
-                    "${FrenchFormat.degrees(daily.min)} / ${FrenchFormat.degrees(daily.max)}",
+                    details.joinToString(" · "),
                     style = BaseText.copy(fontSize = 14.sp, color = EcranColors.TextSecondary),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

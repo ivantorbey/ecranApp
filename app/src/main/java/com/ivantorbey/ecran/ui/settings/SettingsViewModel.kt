@@ -1,5 +1,6 @@
 package com.ivantorbey.ecran.ui.settings
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,11 +13,16 @@ import com.ivantorbey.ecran.data.DemoState
 import com.ivantorbey.ecran.data.SettingsRepository
 import com.ivantorbey.ecran.data.calendar.CalendarRepository
 import com.ivantorbey.ecran.data.postit.PostItRepository
+import com.ivantorbey.ecran.data.weather.GeocodingApi
 import com.ivantorbey.ecran.domain.CalendarInfo
+import com.ivantorbey.ecran.domain.Place
 import com.ivantorbey.ecran.domain.PostIt
 import com.ivantorbey.ecran.domain.PostItRules
 import com.ivantorbey.ecran.domain.resolveCalendars
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -34,6 +40,15 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 enum class CalendarRole { Family, Birthdays, PostIt }
+
+/** Town search of the weather section. */
+sealed interface PlaceSearch {
+    data object Idle : PlaceSearch
+    data object Loading : PlaceSearch
+    data object Failed : PlaceSearch
+    /** Empty when no town matches. */
+    data class Found(val places: List<Place>) : PlaceSearch
+}
 
 data class SettingsUiState(
     val calendars: List<CalendarInfo> = emptyList(),
@@ -53,6 +68,7 @@ data class SettingsUiState(
     val postItLifetime: Duration = PostItRules.DEFAULT_LIFETIME,
     val settings: AppSettings = AppSettings(),
     val demo: DemoState = DemoState(),
+    val placeSearch: PlaceSearch = PlaceSearch.Idle,
 )
 
 class SettingsViewModel(
@@ -60,11 +76,14 @@ class SettingsViewModel(
     private val calendarRepository: CalendarRepository,
     private val postItRepository: PostItRepository,
     private val demoRepository: DemoRepository,
+    private val geocodingApi: GeocodingApi,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
     private val calendars = MutableStateFlow<List<CalendarInfo>>(emptyList())
     private val permissionMissing = MutableStateFlow(false)
+    private val placeSearch = MutableStateFlow<PlaceSearch>(PlaceSearch.Idle)
+    private var searchJob: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val calendarPostIts: Flow<List<PostIt>> = settingsRepository.settings
@@ -81,8 +100,8 @@ class SettingsViewModel(
             settingsRepository.settings,
             postItRepository.postIt,
             calendarPostIts,
-            demoRepository.demo,
-        ) { (list, missing), settings, stored, fromCalendar, demo ->
+            combine(demoRepository.demo, placeSearch, ::Pair),
+        ) { (list, missing), settings, stored, fromCalendar, (demo, search) ->
             val resolved = resolveCalendars(list, settings.calendarSelection)
             val postIt = PostItRules.current(stored, fromCalendar, settings.postItLifetime, clock.instant())
             SettingsUiState(
@@ -102,6 +121,7 @@ class SettingsViewModel(
                 postItFromCalendar = postIt != null && postIt != stored,
                 settings = settings,
                 demo = demo,
+                placeSearch = search,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -156,6 +176,36 @@ class SettingsViewModel(
         viewModelScope.launch { settingsRepository.setPostItLifetime(lifetime) }
     }
 
+    // ------------------------------------------------------------------ Weather
+
+    /** Called at each keystroke: the search starts once typing pauses. */
+    fun searchPlace(query: String) {
+        searchJob?.cancel()
+        val name = query.trim()
+        if (name.length < MIN_SEARCH_LENGTH) {
+            placeSearch.value = PlaceSearch.Idle
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DELAY_MS)
+            placeSearch.value = PlaceSearch.Loading
+            placeSearch.value = try {
+                PlaceSearch.Found(geocodingApi.search(name))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("SettingsViewModel", "Town search failed", e)
+                PlaceSearch.Failed
+            }
+        }
+    }
+
+    fun setWeatherPlace(place: Place) {
+        searchJob?.cancel()
+        placeSearch.value = PlaceSearch.Idle
+        viewModelScope.launch { settingsRepository.setWeatherPlace(place) }
+    }
+
     // ------------------------------------------------------------------ Screen & night
 
     fun setNightStart(time: LocalTime) = viewModelScope.launch {
@@ -188,6 +238,9 @@ class SettingsViewModel(
     }
 
     companion object {
+        private const val MIN_SEARCH_LENGTH = 2
+        private const val SEARCH_DELAY_MS = 400L
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as EcranApp
@@ -196,6 +249,7 @@ class SettingsViewModel(
                     app.container.calendarRepository,
                     app.container.postItRepository,
                     app.container.demoRepository,
+                    app.container.geocodingApi,
                 )
             }
         }

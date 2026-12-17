@@ -2,6 +2,7 @@ package com.ivantorbey.ecran.data.weather
 
 import android.util.Log
 import com.ivantorbey.ecran.data.JsonFileStore
+import com.ivantorbey.ecran.domain.Place
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -27,10 +28,10 @@ class OpenMeteoMarineApi(
     /** °C, or null when the model has no value. */
     suspend fun seaSurfaceTemperature(): Double? {
         val response: MarineResponse = client.get(baseUrl) {
-            parameter("latitude", GolfeJuan.LATITUDE)
-            parameter("longitude", GolfeJuan.LONGITUDE)
+            parameter("latitude", Place.GolfeJuan.latitude)
+            parameter("longitude", Place.GolfeJuan.longitude)
             parameter("current", "sea_surface_temperature")
-            parameter("timezone", GolfeJuan.TIMEZONE)
+            parameter("timezone", SCREEN_TIMEZONE)
         }.body()
         return response.current?.seaSurfaceTemperature
     }

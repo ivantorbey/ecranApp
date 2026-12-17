@@ -20,6 +20,7 @@ import com.ivantorbey.ecran.data.weather.WeatherForecast
 import com.ivantorbey.ecran.data.weather.WeatherRepository
 import com.ivantorbey.ecran.domain.Departure
 import com.ivantorbey.ecran.domain.REALTIME_MAX_AGE
+import com.ivantorbey.ecran.domain.Place
 import com.ivantorbey.ecran.domain.PostIt
 import com.ivantorbey.ecran.domain.PostItRules
 import com.ivantorbey.ecran.domain.TrainPolling
@@ -135,7 +136,7 @@ class DashboardViewModel(
                     rain = if (demo.rainActive(instant)) demoRainAlert(now) else weather?.let { findRainAlert(it.hours, now) },
                     weather = weather
                         ?.takeIf { weatherIsRecent && (it.current != null || it.daily != null) }
-                        ?.let { TodayWeather(it.current, it.daily) },
+                        ?.let { TodayWeather(it.current, it.daily, it.place.name.takeIf { _ -> it.place != Place.GolfeJuan }) },
                     // Hidden when unavailable or turned off.
                     seaTemperature = sea?.celsius?.takeIf { settings.showSeaTemperature },
                     verse = verse?.takeIf { settings.showVerse },
