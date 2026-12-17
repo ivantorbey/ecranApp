@@ -4,11 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// versionCode = number of commits, so each new APK installs over the previous one.
-val commitCount: Int = providers.exec {
-    commandLine("git", "rev-list", "--count", "HEAD")
-    isIgnoreExitValue = true
-}.standardOutput.asText.get().trim().toIntOrNull() ?: 1
+// versionCode comes from -PversionCode (the CI run number), 1 by default.
+val appVersionCode: Int = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
 
 android {
     namespace = "com.ivantorbey.ecran"
@@ -18,15 +15,23 @@ android {
         applicationId = "com.ivantorbey.ecran"
         minSdk = 26
         targetSdk = 37
-        versionCode = commitCount
-        versionName = "0.1.$commitCount"
+        versionCode = appVersionCode
+        versionName = "1.0.$appVersionCode"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("release.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS")
+            keyPassword = System.getenv("KEY_PASSWORD")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Sideloaded APK: sign release with the debug key unless a real config is added.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
