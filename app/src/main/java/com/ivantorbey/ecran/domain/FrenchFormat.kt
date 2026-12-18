@@ -41,6 +41,9 @@ object FrenchFormat {
     fun temperature(celsius: Double): String =
         String.format(french, "%.1f", celsius) + "${NBSP}°C"
 
+    /** "82 %" */
+    fun percent(value: Int): String = "$value$NBSP%"
+
     /** "11°", "-2°" (rounded, typographic minus). */
     fun degrees(celsius: Double): String {
         val rounded = Math.round(celsius).toInt()

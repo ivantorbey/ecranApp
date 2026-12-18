@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ivantorbey.ecran.domain.BatteryState
 import com.ivantorbey.ecran.domain.FrenchFormat
 import com.ivantorbey.ecran.domain.buildAgendaLines
 import com.ivantorbey.ecran.domain.nightClockShift
@@ -57,8 +58,9 @@ fun DashboardRoute(
     viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val battery = rememberBatteryState()
     LaunchedEffect(state.isNight) { onNightModeChanged(state.isNight) }
-    DashboardScreen(state, onOpenSettings = onOpenSettings)
+    DashboardScreen(state, battery = battery, onOpenSettings = onOpenSettings)
 }
 
 /** Hidden entry to the settings: keep a finger on the clock for 3 seconds. */
@@ -74,6 +76,7 @@ private fun Modifier.longPress3s(onLongPress: () -> Unit): Modifier = pointerInp
 fun DashboardScreen(
     state: DashboardUiState,
     modifier: Modifier = Modifier,
+    battery: BatteryState? = null,
     onOpenSettings: () -> Unit = {},
 ) {
     val background = if (state.isNight) Color.Black else EcranColors.Background
@@ -100,7 +103,7 @@ fun DashboardScreen(
                     if (state.data.rain != null) {
                         RainOverlay(color = EcranColors.Rain, modifier = Modifier.fillMaxSize())
                     }
-                    DayContent(state, onOpenSettings)
+                    DayContent(state, battery, onOpenSettings)
                 }
             }
         }
@@ -127,7 +130,7 @@ private fun NightContent(now: LocalDateTime, onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun DayContent(state: DashboardUiState, onOpenSettings: () -> Unit) {
+private fun DayContent(state: DashboardUiState, battery: BatteryState?, onOpenSettings: () -> Unit) {
     val data = state.data
     val now = state.now
     val agendaLines = remember(data.agenda, data.rain, now) {
@@ -202,7 +205,7 @@ private fun DayContent(state: DashboardUiState, onOpenSettings: () -> Unit) {
 
         Spacer(Modifier.height(14.dp))
 
-        // Footer: verse of the day, offline indicator.
+        // Footer: verse of the day, offline indicator, phone battery.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 data.verse?.let { VerseLine(it.text, "${it.reference} · ${it.translation}") }
@@ -210,6 +213,10 @@ private fun DayContent(state: DashboardUiState, onOpenSettings: () -> Unit) {
             if (data.isOffline) {
                 Spacer(Modifier.width(16.dp))
                 OfflineIndicator()
+            }
+            battery?.let {
+                Spacer(Modifier.width(16.dp))
+                BatteryIndicator(it)
             }
         }
     }
@@ -220,7 +227,7 @@ private fun DayContent(state: DashboardUiState, onOpenSettings: () -> Unit) {
 private fun DashboardPreview() {
     val now = LocalDateTime.of(2026, 12, 14, 15, 32)
     EcranTheme {
-        DashboardScreen(DashboardUiState(now, PreviewData.fakeData(now)))
+        DashboardScreen(DashboardUiState(now, PreviewData.fakeData(now)), battery = BatteryState(82, charging = true))
     }
 }
 
@@ -229,7 +236,10 @@ private fun DashboardPreview() {
 private fun DashboardEmptyPreview() {
     val now = LocalDateTime.of(2026, 12, 14, 9, 5)
     EcranTheme {
-        DashboardScreen(DashboardUiState(now, com.ivantorbey.ecran.domain.DashboardData(isOffline = true)))
+        DashboardScreen(
+            DashboardUiState(now, com.ivantorbey.ecran.domain.DashboardData(isOffline = true)),
+            battery = BatteryState(14, charging = false),
+        )
     }
 }
 

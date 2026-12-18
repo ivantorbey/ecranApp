@@ -43,6 +43,8 @@ Comportement :
 - **hors ligne** : météo, mer, horaires de trains et post-it sont gardés sur le téléphone ;
   après une coupure ou un redémarrage sans réseau, les dernières données restent affichées
   avec un indicateur discret « hors ligne » en bas à droite ;
+- **batterie du téléphone** en bas à droite (pourcentage et petite pile) : gris en temps
+  normal, vert en charge, rouge à 20 % ou moins hors charge ; masquée la nuit ;
 - **mode nuit** de 23:00 à 06:30 (réglable dans les réglages) : fond noir,
   heure seule en gris très sombre, luminosité minimale, position décalée toutes les 10 min
   contre le marquage OLED, retour automatique au mode jour.
