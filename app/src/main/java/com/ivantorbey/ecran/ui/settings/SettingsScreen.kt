@@ -87,11 +87,17 @@ fun SettingsRoute(
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showHelp by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { onOpened() }
     BackHandler(onBack = onClose)
+    if (showHelp) {
+        HelpScreen(onClose = { showHelp = false })
+        return
+    }
     SettingsScreen(
         state = state,
         onClose = onClose,
+        onOpenHelp = { showHelp = true },
         onToggle = viewModel::toggle,
         onReset = viewModel::resetCalendars,
         postItActions = PostItActions(
@@ -146,6 +152,7 @@ class PostItActions(
 fun SettingsScreen(
     state: SettingsUiState,
     onClose: () -> Unit,
+    onOpenHelp: () -> Unit = {},
     onToggle: (CalendarRole, CalendarInfo, Boolean) -> Unit,
     onReset: () -> Unit,
     postItActions: PostItActions = PostItActions(),
@@ -171,6 +178,9 @@ fun SettingsScreen(
                 style = BaseText.copy(fontSize = 13.sp, color = EcranColors.TextMuted),
             )
             Spacer(Modifier.width(12.dp))
+            TextButton(onClick = onOpenHelp) {
+                Text("Guide", style = BaseText.copy(fontSize = 16.sp, color = LocalAccent.current))
+            }
             IconButton(onClick = onClose) {
                 Icon(LineIcons.Close, contentDescription = "Fermer", tint = EcranColors.TextPrimary)
             }
