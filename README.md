@@ -27,6 +27,8 @@ Tests unitaires : `./gradlew testDebugUnitTest`
 
 1. Au premier lancement, accepter **« Autoriser en arrière-plan »** (exemption d'optimisation
    de batterie).
+   Accepter aussi **« Superposition aux autres applis »** (demandée une seule fois) : sans elle,
+   Android peut refuser que l'écran revienne devant une autre fenêtre.
 2. **Définir l'app comme application d'accueil** : Paramètres › Applications ›
    Applications par défaut › Application d'accueil › *Écran familial*.
    C'est ce qui garantit le redémarrage automatique : depuis Android 10, une app ne peut
@@ -39,6 +41,10 @@ Tests unitaires : `./gradlew testDebugUnitTest`
 Comportement :
 - écran toujours allumé, barres système masquées (un glissement depuis le bord les fait
   réapparaître brièvement), orientation paysage, bouton retour sans effet ;
+- **rallumage automatique** : si le téléphone est verrouillé ou mis en veille (heures bloquées par
+  Family Link, bouton marche/arrêt), l'écran se rallume sur le tableau de bord après environ une
+  seconde. Au-delà de 3 fois en une minute, l'app attend une minute avant de réessayer. Le
+  téléphone reste verrouillé, et l'app doit être toujours autorisée dans Family Link ;
 - démarrage au boot et après mise à jour de l'APK (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`) ;
 - **hors ligne** : météo, mer, horaires de trains et post-it sont gardés sur le téléphone ;
   après une coupure ou un redémarrage sans réseau, les dernières données restent affichées

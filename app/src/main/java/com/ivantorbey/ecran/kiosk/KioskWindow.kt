@@ -2,6 +2,8 @@ package com.ivantorbey.ecran.kiosk
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -71,5 +73,29 @@ object KioskWindow {
         }
     }
 
+    /**
+     * Asks a single time for "Display over other apps", once the battery request is settled.
+     * Without it, Android refuses to bring the dashboard back when another screen covers it
+     * (see [ScreenGuardService]).
+     */
+    fun requestOverlayPermissionOnce(activity: Activity) {
+        if (Settings.canDrawOverlays(activity)) return
+        // The settings would open unseen behind the lock screen.
+        if (activity.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
+        val power = activity.getSystemService(PowerManager::class.java) ?: return
+        if (!power.isIgnoringBatteryOptimizations(activity.packageName)) return
+        val prefs = activity.getSharedPreferences("kiosk", Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_OVERLAY_ASKED, false)) return
+        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+            .setData(Uri.parse("package:${activity.packageName}"))
+        try {
+            activity.startActivity(intent)
+            prefs.edit().putBoolean(KEY_OVERLAY_ASKED, true).apply()
+        } catch (_: RuntimeException) {
+            // The user can still grant it in the settings.
+        }
+    }
+
+    private const val KEY_OVERLAY_ASKED = "overlay_asked"
     private const val NIGHT_BRIGHTNESS = 0.01f
 }

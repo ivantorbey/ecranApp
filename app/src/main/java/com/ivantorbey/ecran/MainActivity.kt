@@ -7,6 +7,7 @@ import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.ivantorbey.ecran.kiosk.KioskWindow
+import com.ivantorbey.ecran.kiosk.ScreenGuardService
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
@@ -63,6 +64,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ScreenGuardService.start(this)
+        KioskWindow.requestOverlayPermissionOnce(this)
         // The permission may have been granted from the system settings meanwhile.
         container.calendarRepository.refresh()
     }

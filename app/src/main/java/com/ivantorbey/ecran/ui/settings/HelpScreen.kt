@@ -108,6 +108,7 @@ private val GUIDE = listOf(
         listOf(
             "Batterie (en bas à droite) : grise en temps normal, verte en charge, rouge à 20 % ou moins hors charge. Elle est masquée la nuit.",
             "Sans réseau, les dernières données (météo, mer, trains, post-it) restent affichées avec la mention « hors ligne ».",
+            "Si le téléphone se verrouille (heures bloquées par Family Link, bouton marche/arrêt), l'écran se rallume tout seul au bout d'une seconde environ. Dans Family Link, l'app doit être toujours autorisée ; dans les paramètres Android, autorisez-la aussi à « Superposition aux autres applis ».",
             "Après une coupure ou un redémarrage, l'écran revient tout seul, à condition que l'app soit l'application d'accueil du téléphone.",
         ),
     ),
